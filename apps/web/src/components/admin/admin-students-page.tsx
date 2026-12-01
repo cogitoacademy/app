@@ -48,6 +48,7 @@ import {
 } from "@cogito-app/ui/components/selia/table";
 import { Text } from "@cogito-app/ui/components/selia/text";
 import { toastManager } from "@cogito-app/ui/components/selia/toast";
+import { cn } from "@cogito-app/ui/lib/utils";
 
 import { EmptyState } from "@/components/empty-state";
 import Loader from "@/components/loader";
@@ -414,6 +415,7 @@ function StudentDetailDrawer({
                   label="Email"
                   value={student.email}
                   copyable
+                  className="sm:col-span-2"
                 />
                 <DetailField
                   icon={<IconPhone />}
@@ -447,6 +449,7 @@ function StudentDetailDrawer({
                   label="Parent email"
                   value={profile?.parentEmail}
                   copyable
+                  className="sm:col-span-2"
                 />
                 <DetailField
                   icon={<IconCalendar />}
@@ -471,6 +474,7 @@ function StudentDetailDrawer({
                 label="User ID"
                 value={student.id}
                 copyable
+                className="sm:col-span-2"
               />
             </div>
           ) : null}
@@ -485,16 +489,18 @@ function DetailField({
   label,
   value,
   copyable = false,
+  className,
 }: {
   icon: ReactNode;
   label: string;
   value?: string | null;
   copyable?: boolean;
+  className?: string;
 }) {
   const hasValue = Boolean(value?.trim());
 
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", className)}>
       <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">
         <span className="[&_svg]:size-3.5">{icon}</span>
         {label}
