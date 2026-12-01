@@ -1604,6 +1604,27 @@ test("admin listUsers preserves default and explicit pagination", async () => {
   expect(adminRepo.listUsers).toHaveBeenLastCalledWith(expect.anything(), 5, 2);
 });
 
+test("admin listUsers forwards search and role filters to list and count", async () => {
+  const adminRepo = {
+    listUsers: mock(async () => []),
+    countUsers: mock(async () => 0),
+  };
+  const service = makeAdminBoundaryService({ adminRepo });
+
+  await service.listUsers({ query: "  ada ", role: "student" });
+
+  expect(adminRepo.listUsers).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.any(Number),
+    0,
+    { query: "ada", role: "student" },
+  );
+  expect(adminRepo.countUsers).toHaveBeenCalledWith(expect.anything(), {
+    query: "ada",
+    role: "student",
+  });
+});
+
 test("admin analytics sanitizes a non-finite aggregate rather than exposing it", async () => {
   const adminRepo = {
     getDashboardAnalytics: mock(async () => ({

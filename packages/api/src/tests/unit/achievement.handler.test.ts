@@ -277,6 +277,36 @@ describe("AchievementHandler", () => {
     });
   });
 
+  describe("adminSetDocumentation", () => {
+    test("delegates to achievementService.adminSetDocumentation", async () => {
+      const repo = makeAchievementRepo();
+      const service = createAchievementService({
+        achievementRepo: repo as any,
+        auditPort: makeAuditPort() as any,
+        notificationPort: makeNotificationPort() as any,
+        db: makeDb(),
+      });
+      const handler = createAchievementHandler({ achievementService: service });
+
+      const result = await handler.adminSetDocumentation({
+        context: makeContext("admin1"),
+        input: {
+          achievementId: "a1",
+          version: 1,
+          documentationUrl: "https://example.com/awarding-photo.jpg",
+        },
+      });
+
+      expect(result.id).toBe("a1");
+      expect(repo.updateByIdWithVersion).toHaveBeenCalledWith(
+        expect.anything(),
+        "a1",
+        1,
+        { documentationUrl: "https://example.com/awarding-photo.jpg" },
+      );
+    });
+  });
+
   describe("adminList", () => {
     test("delegates to achievementService.adminList", async () => {
       const repo = makeAchievementRepo({

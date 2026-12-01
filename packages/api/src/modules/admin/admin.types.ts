@@ -68,6 +68,8 @@ export const listUsersInput = z
   .object({
     limit: z.number().min(1).max(100).default(50),
     offset: z.number().min(0).default(0),
+    query: z.string().trim().max(100).optional(),
+    role: z.enum(["student", "tutor", "admin"]).optional(),
   })
   .optional();
 

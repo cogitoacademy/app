@@ -557,4 +557,88 @@ describe("Achievement Service", () => {
       ).rejects.toThrow(/modified by another transaction/i);
     });
   });
+
+  describe("adminSetDocumentation", () => {
+    test("updates an approved achievement photo and records before/after state", async () => {
+      const auditPort = { record: mock(async () => {}) };
+      const repo = {
+        getById: mock(async () => ({
+          id: "a1",
+          userId: "u1",
+          status: "approved",
+          documentationUrl: null,
+          version: 4,
+        })),
+        updateByIdWithVersion: mock(async () => [
+          {
+            id: "a1",
+            userId: "u1",
+            status: "approved",
+            documentationUrl: "https://example.com/awarding-photo.jpg",
+            version: 5,
+          },
+        ]),
+      };
+      const service = createAchievementService({
+        achievementRepo: repo as any,
+        auditPort: auditPort as any,
+        notificationPort: { writeBestEffort: mock(async () => {}) } as any,
+        db: makeDb(),
+      });
+
+      const result = await service.adminSetDocumentation("admin1", {
+        achievementId: "a1",
+        version: 4,
+        documentationUrl: "https://example.com/awarding-photo.jpg",
+      });
+
+      expect(result.version).toBe(5);
+      expect(repo.updateByIdWithVersion).toHaveBeenCalledWith(
+        expect.anything(),
+        "a1",
+        4,
+        { documentationUrl: "https://example.com/awarding-photo.jpg" },
+      );
+      expect(auditPort.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: "admin1",
+          action: "achievement_documentation_updated",
+          targetId: "a1",
+          targetType: "achievement",
+          beforeState: { documentationUrl: null },
+          afterState: {
+            documentationUrl: "https://example.com/awarding-photo.jpg",
+          },
+          details: { previousStatus: "approved" },
+        }),
+      );
+    });
+
+    test("throws on a stale photo update", async () => {
+      const repo = {
+        getById: mock(async () => ({
+          id: "a1",
+          userId: "u1",
+          status: "approved",
+          documentationUrl: null,
+          version: 4,
+        })),
+        updateByIdWithVersion: mock(async () => []),
+      };
+      const service = createAchievementService({
+        achievementRepo: repo as any,
+        auditPort: { record: mock(async () => {}) } as any,
+        notificationPort: { writeBestEffort: mock(async () => {}) } as any,
+        db: makeDb(),
+      });
+
+      await expect(
+        service.adminSetDocumentation("admin1", {
+          achievementId: "a1",
+          version: 3,
+          documentationUrl: "https://example.com/awarding-photo.jpg",
+        }),
+      ).rejects.toThrow(/modified by another transaction/i);
+    });
+  });
 });

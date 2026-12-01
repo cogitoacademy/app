@@ -23,6 +23,7 @@ import {
   paymentRecord,
   refundRecord,
   session,
+  studentProfile,
   user,
   wallet,
 } from "@cogito-app/db/schema";
@@ -44,29 +45,79 @@ export type AdminUserSearchRow = Pick<
   "id" | "name" | "email" | "image" | "role"
 >;
 
+export interface AdminUserListFilters {
+  query?: string;
+  role?: UserRole;
+}
+
+export type AdminUserListRow = UserRow & {
+  studentProfile: {
+    phoneNumber: string | null;
+    schoolName: string | null;
+    gradeLevel: string | null;
+    parentName: string | null;
+    parentPhone: string | null;
+    parentEmail: string | null;
+    allowContactRequests: boolean | null;
+  } | null;
+};
+
 function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
+function userListWhere(filters?: AdminUserListFilters) {
+  const query = filters?.query?.trim();
+  const searchPattern = query ? `%${escapeLikePattern(query)}%` : undefined;
+  return and(
+    filters?.role ? eq(user.role, filters.role) : undefined,
+    searchPattern
+      ? or(
+          ilike(user.name, searchPattern),
+          ilike(user.email, searchPattern),
+          ilike(user.id, searchPattern),
+        )
+      : undefined,
+  );
+}
+
 /**
- * Lists users with pagination, newest first.
+ * Lists users with pagination, newest first, including student contact
+ * details for admin support workflows.
  *
  * @param conn - the database connection or active transaction
  * @param limit - the max number of rows to return
  * @param offset - the number of rows to skip
- * @returns the user rows
+ * @param filters - optional name/email/ID search and role filter
+ * @returns the user rows with their student profile when present
  */
 export async function listUsers(
   conn: DbOrTx,
   limit: number,
   offset: number,
-): Promise<UserRow[]> {
-  return conn
-    .select({ ...getTableColumns(user) })
+  filters?: AdminUserListFilters,
+): Promise<AdminUserListRow[]> {
+  const rows = await conn
+    .select({
+      ...getTableColumns(user),
+      studentProfile: {
+        phoneNumber: studentProfile.phoneNumber,
+        schoolName: studentProfile.schoolName,
+        gradeLevel: studentProfile.gradeLevel,
+        parentName: studentProfile.parentName,
+        parentPhone: studentProfile.parentPhone,
+        parentEmail: studentProfile.parentEmail,
+        allowContactRequests: studentProfile.allowContactRequests,
+      },
+    })
     .from(user)
+    .leftJoin(studentProfile, eq(studentProfile.userId, user.id))
+    .where(userListWhere(filters))
     .orderBy(desc(user.createdAt))
     .limit(limit)
     .offset(offset);
+
+  return rows as AdminUserListRow[];
 }
 
 /**
@@ -115,13 +166,20 @@ export async function searchUsers(
 }
 
 /**
- * Counts all users.
+ * Counts users, optionally narrowed by the same filters as `listUsers`.
  *
  * @param conn - the database connection or active transaction
- * @returns the total user count
+ * @param filters - optional name/email/ID search and role filter
+ * @returns the total matching user count
  */
-export async function countUsers(conn: DbOrTx): Promise<number> {
-  const [row] = await conn.select({ count: count() }).from(user);
+export async function countUsers(
+  conn: DbOrTx,
+  filters?: AdminUserListFilters,
+): Promise<number> {
+  const [row] = await conn
+    .select({ count: count() })
+    .from(user)
+    .where(userListWhere(filters));
   return row?.count ?? 0;
 }
 

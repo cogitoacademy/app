@@ -1424,9 +1424,9 @@ used to retrieve production OTPs.
 ### `admin.listUsers`
 
 - **Auth:** Admin
-- **Input:** `{ limit?, offset? }` (`limit` default 50)
-- **Output:** `{ users: User[], total, limit, offset }`
-- **Description:** Paginated user list
+- **Input:** `{ limit?, offset?, query?, role? }` (`limit` default 50; `query` is trimmed and matches name, email, or user ID; `role` may be `student`, `tutor`, or `admin`)
+- **Output:** `{ users: User[], total, limit, offset }`; each user also includes a nullable `studentProfile` object with `phoneNumber`, `schoolName`, `gradeLevel`, `parentName`, `parentPhone`, `parentEmail`, and `allowContactRequests`
+- **Description:** Paginated user list for admin support workflows. Search and role filters narrow both the page and the `total`; the admin `/admin-students` directory requests `role: "student"` and uses the joined contact details to follow up with students.
 
 ### `admin.searchUsers`
 
@@ -2124,16 +2124,16 @@ Blog content is app-managed. PostgreSQL is the only source; Sanity is not involv
 The create/edit/correction form is presented as a bottom drawer on mobile and a right-side drawer from the `sm` breakpoint. This is client-side presentation only and does not change RPC inputs, outputs, or persistence.
 
 - **Auth:** Student (`studentProcedure` — tutors/admins get FORBIDDEN, F17; FR-18 is student-facing)
-- **Input:** `{ eventName, category, award, level, awardingDate?, location?, description?, subjects?, evidenceUrl? }`
+- **Input:** `{ eventName, category, award, level, awardingDate?, location?, description?, subjects?, evidenceUrl?, documentationUrl? }`
 - **Output:** `{ achievement }`
-- **Description:** Submits a new achievement in `pending` status. Student submissions may include only the private verification `evidenceUrl`, which must be an HTTP(S) URL of at most 2048 characters. The public `documentationUrl` is intentionally admin-managed.
+- **Description:** Submits a new achievement in `pending` status. Students provide the private verification `evidenceUrl` and, optionally, the public awarding photo in `documentationUrl`; both must be HTTP(S) URLs of at most 2048 characters. The awarding photo is uploaded through the protected Upload Module and becomes public only after an admin approves the record.
 
 ### `achievement.update`
 
 - **Auth:** Student (`studentProcedure` — tutors/admins get FORBIDDEN, F17)
-- **Input:** `{ id, version, data: { eventName?, category?, award?, level?, awardingDate?, location?, description?, subjects?, evidenceUrl? } }`
+- **Input:** `{ id, version, data: { eventName?, category?, award?, level?, awardingDate?, location?, description?, subjects?, evidenceUrl?, documentationUrl? } }`
 - **Output:** `{ achievement }`
-- **Description:** Updates a pending achievement; optimistic locking via `version`. The student route cannot set or overwrite the public documentation image.
+- **Description:** Updates a pending achievement; optimistic locking via `version`. Students can add, replace, or clear the public awarding photo while the submission is pending.
 
 ### `achievement.delete`
 
@@ -2162,7 +2162,15 @@ The create/edit/correction form is presented as a bottom drawer on mobile and a 
 - **Auth:** Admin
 - **Input:** `{ id, version, data: { eventName?, category?, award?, level?, issuer?, visibility?, awardingDate?, location?, description?, subjects?, evidenceUrl?, documentationUrl? } }`; nullable optional fields can be cleared
 - **Output:** `{ achievement }`
-- **Description:** Corrects a pending or legacy `pending_review` achievement before moderation. Admins can correct the submission fields and set or clear the public documentation image. The admin editor uploads that image through the protected Upload Module (WebP-normalized) and saves its HTTP(S) URL; existing external URLs remain valid. The update uses optimistic compare-and-swap via `version`, records an `achievement_admin_updated` audit event with before/after content, and leaves the status unchanged so approval/rejection remains a separate action. A stale version returns `OPTIMISTIC_LOCK` (409); non-pending records return `ACHIEVEMENT_NOT_EDITABLE`.
+- **Description:** Corrects a pending or legacy `pending_review` achievement before moderation. Admins can correct the submission fields and set or clear the public awarding photo. The admin editor uploads that image through the protected Upload Module (WebP-normalized) and saves its HTTP(S) URL; existing external URLs remain valid. The update uses optimistic compare-and-swap via `version`, records an `achievement_admin_updated` audit event with before/after content, and leaves the status unchanged so approval/rejection remains a separate action. A stale version returns `OPTIMISTIC_LOCK` (409); non-pending records return `ACHIEVEMENT_NOT_EDITABLE`.
+
+### `achievement.adminSetDocumentation`
+
+- **RPC path:** `/rpc/admin/achievements/documentation`
+- **Auth:** Admin
+- **Input:** `{ achievementId, version, documentationUrl }` (`documentationUrl` may be `null` to clear it)
+- **Output:** `{ achievement }`
+- **Description:** Attaches or replaces the public awarding photo at any review status, including already-approved records. This narrow action exists so admins can publish a photo without reopening the reviewed achievement content. It uses optimistic compare-and-swap via `version`, records an `achievement_documentation_updated` audit event with before/after photo URLs, and does not change status. A stale version returns `OPTIMISTIC_LOCK` (409); a soft-deleted or missing record returns `ACHIEVEMENT_NOT_FOUND` (404).
 
 ### `achievement.adminDelete`
 

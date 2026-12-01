@@ -8,7 +8,7 @@ import {
   isNull,
   sql,
 } from "drizzle-orm";
-import { achievement, user } from "@cogito-app/db/schema";
+import { achievement, studentProfile, user } from "@cogito-app/db/schema";
 import type { DbOrTx } from "../../lib/tx";
 
 export interface InsertAchievementParams {
@@ -307,10 +307,13 @@ async function adminList(conn: DbOrTx, input: AdminListInput) {
         name: user.name,
         email: user.email,
         image: user.image,
+        phoneNumber: studentProfile.phoneNumber,
+        parentPhone: studentProfile.parentPhone,
       },
     })
     .from(achievement)
     .leftJoin(user, eq(achievement.userId, user.id))
+    .leftJoin(studentProfile, eq(studentProfile.userId, user.id))
     .where(
       and(
         deleted

@@ -146,6 +146,7 @@ const adminNavGroups = [
         label: "Session Reports",
         icon: IconClipboardText,
       },
+      { to: "/admin-students", label: "Students", icon: IconUsers },
       { to: "/admin-tutors", label: "Tutors", icon: IconUsersGroup },
     ],
   },

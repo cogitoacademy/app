@@ -13,6 +13,7 @@ import {
   adminListInput,
   adminReviewInput,
   adminDeleteInput,
+  adminSetDocumentationInput,
   achievementStatsInput,
 } from "./achievement.types";
 import type { AchievementHandler } from "./achievement.handler";
@@ -140,6 +141,18 @@ export function createAchievementRouter(handler: AchievementHandler) {
       })
       .input(adminDeleteInput)
       .handler(handler.adminRestore),
+
+    adminSetDocumentation: adminProcedure
+      .route({
+        method: "POST",
+        path: "/admin/achievements/documentation",
+        tags: ["Admin", "Achievements"],
+        summary: "Set awarding photo",
+        description:
+          "Attaches or replaces the public awarding photo without reopening the reviewed achievement content",
+      })
+      .input(adminSetDocumentationInput)
+      .handler(handler.adminSetDocumentation),
 
     adminReview: adminProcedure
       .route({

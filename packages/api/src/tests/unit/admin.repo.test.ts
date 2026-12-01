@@ -125,6 +125,33 @@ describe("listUsers", () => {
   });
 });
 
+describe("listUsers filters", () => {
+  test("applies role and search filters to the user query", async () => {
+    const { select, chain } = makeSelectConn([]);
+    const conn: any = { select };
+
+    await listUsers(conn, 10, 0, { query: "ada", role: "student" });
+
+    const where = chain.where.mock.calls[0]![0];
+    const query = new PgDialect().sqlToQuery(where);
+    expect(query.sql).toContain('"role" = $');
+    expect(query.params).toContain("student");
+    expect(query.params).toContain("%ada%");
+  });
+
+  test("applies the same filters to the count query", async () => {
+    const { select, chain } = makeSelectConn([{ count: 2 }]);
+    const conn: any = { select };
+
+    const result = await countUsers(conn, { role: "student" });
+
+    expect(result).toBe(2);
+    const where = chain.where.mock.calls[0]![0];
+    const query = new PgDialect().sqlToQuery(where);
+    expect(query.params).toContain("student");
+  });
+});
+
 describe("searchUsers", () => {
   test("returns matching identity rows with relevance ordering and a limit", async () => {
     const rows = [

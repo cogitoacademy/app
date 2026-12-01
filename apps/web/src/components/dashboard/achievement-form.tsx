@@ -137,9 +137,8 @@ const achievementFormSchema = z.object({
     }),
 });
 
-const studentAchievementFormSchema = achievementFormSchema
-  .omit({ documentationUrl: true })
-  .superRefine((value, context) => {
+const studentAchievementFormSchema = achievementFormSchema.superRefine(
+  (value, context) => {
     if (!value.evidenceUrl.trim()) {
       context.addIssue({
         code: "custom",
@@ -147,7 +146,8 @@ const studentAchievementFormSchema = achievementFormSchema
         message: "Proof link is required",
       });
     }
-  });
+  },
+);
 
 function withHttpsPrefix(value: string) {
   const trimmed = value.trim();
@@ -292,9 +292,7 @@ export function AchievementForm({
             evidenceUrl: value.evidenceUrl
               ? withHttpsPrefix(value.evidenceUrl)
               : null,
-            ...(isAdmin
-              ? { documentationUrl: value.documentationUrl || null }
-              : {}),
+            documentationUrl: value.documentationUrl || null,
           };
 
           if (isAdmin) {
@@ -323,6 +321,7 @@ export function AchievementForm({
             evidenceUrl: value.evidenceUrl
               ? withHttpsPrefix(value.evidenceUrl)
               : undefined,
+            documentationUrl: value.documentationUrl || undefined,
           });
         }
       } catch {
@@ -588,25 +587,29 @@ export function AchievementForm({
                 )}
               </form.Field>
 
-              {isAdmin ? (
-                <form.Field name="documentationUrl">
-                  {(field) => (
-                    <ImageUploadField
-                      id={field.name}
-                      label="Public documentation image"
-                      description="Optional image shown on the public achievement card after approval. JPG, PNG, WebP, or GIF; images are resized to WebP before upload."
-                      value={field.state.value}
-                      onChange={field.handleChange}
-                      error={
-                        field.state.meta.errors.length > 0
-                          ? String(field.state.meta.errors[0])
-                          : undefined
-                      }
-                      previewClassName="h-28 w-44 rounded-md object-cover"
-                    />
-                  )}
-                </form.Field>
-              ) : null}
+              <form.Field name="documentationUrl">
+                {(field) => (
+                  <ImageUploadField
+                    id={field.name}
+                    label={
+                      isAdmin ? "Awarding photo" : "Awarding photo (public)"
+                    }
+                    description={
+                      isAdmin
+                        ? "Optional photo shown on the public achievement card. Upload the student's awarding photo here if they have not provided one. JPG, PNG, WebP, or GIF; images are resized to WebP before upload."
+                        : "Upload a photo of you receiving the award. It is shown publicly on your achievement card after approval. JPG, PNG, WebP, or GIF; images are resized to WebP before upload."
+                    }
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    error={
+                      field.state.meta.errors.length > 0
+                        ? String(field.state.meta.errors[0])
+                        : undefined
+                    }
+                    previewClassName="h-28 w-44 rounded-md object-cover"
+                  />
+                )}
+              </form.Field>
 
               <form.Field name="awardingDate">
                 {(field) => (

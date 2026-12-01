@@ -72,6 +72,7 @@ import {
   AchievementDetailDrawer,
   formatAchievementDate,
 } from "@/components/dashboard/achievement-table";
+import { ImageUploadField } from "@/components/image-upload-field";
 import { getUserFacingError } from "@/lib/error-message";
 import { client, orpc } from "@/utils/orpc";
 
@@ -105,6 +106,8 @@ export function AchievementModerationPage() {
   const [deleteTarget, setDeleteTarget] = useState<AdminAchievement | null>(
     null,
   );
+  const [photoTarget, setPhotoTarget] = useState<AdminAchievement | null>(null);
+  const [photoUrl, setPhotoUrl] = useState("");
   const [editOpen, setEditOpen] = useState(false);
   const [rejectionNote, setRejectionNote] = useState("");
   const achievementsQuery = useQuery({
@@ -131,6 +134,31 @@ export function AchievementModerationPage() {
           queryKey: orpc.achievement.adminStats.key(),
         });
         toastManager.add({ title: "Achievement deleted", type: "success" });
+      },
+    }),
+  );
+  const setDocumentation = useMutation(
+    orpc.achievement.adminSetDocumentation.mutationOptions({
+      onSuccess: () => {
+        setPhotoTarget(null);
+        setPhotoUrl("");
+        void queryClient.invalidateQueries({
+          queryKey: orpc.achievement.adminList.key(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: orpc.achievement.adminStats.key(),
+        });
+        toastManager.add({
+          title: "Awarding photo saved",
+          type: "success",
+        });
+      },
+      onError: (error: Error) => {
+        toastManager.add({
+          title: "Awarding photo could not be saved",
+          description: getUserFacingError(error),
+          type: "error",
+        });
       },
     }),
   );
@@ -304,6 +332,10 @@ export function AchievementModerationPage() {
             setEditAchievement(item);
             setEditOpen(true);
           }}
+          onUpdatePhoto={(item) => {
+            setPhotoTarget(item);
+            setPhotoUrl(item.documentationUrl ?? "");
+          }}
           page={page}
           pageSize={MODERATION_PAGE_SIZE}
           hasNext={achievements.length > MODERATION_PAGE_SIZE}
@@ -343,6 +375,63 @@ export function AchievementModerationPage() {
               }}
             >
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
+
+      <Dialog
+        open={photoTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !setDocumentation.isPending) {
+            setPhotoTarget(null);
+            setPhotoUrl("");
+          }
+        }}
+      >
+        <DialogPopup>
+          <DialogHeader>
+            <DialogTitle>Awarding photo</DialogTitle>
+            <DialogDescription>
+              Upload the photo of {photoTarget?.student?.name ?? "this student"}{" "}
+              receiving “{photoTarget?.eventName ?? "this achievement"}”. It
+              will appear on the public achievement card immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <ImageUploadField
+              id="achievement-awarding-photo"
+              label="Public awarding photo"
+              description="JPG, PNG, WebP, or GIF; images are resized to WebP before upload."
+              value={photoUrl}
+              onChange={setPhotoUrl}
+              previewClassName="h-32 w-52 rounded-md object-cover"
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPhotoTarget(null);
+                setPhotoUrl("");
+              }}
+              disabled={setDocumentation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              progress={setDocumentation.isPending}
+              disabled={setDocumentation.isPending}
+              onClick={() => {
+                if (!photoTarget) return;
+                setDocumentation.mutate({
+                  achievementId: photoTarget.id,
+                  version: photoTarget.version,
+                  documentationUrl: photoUrl || null,
+                });
+              }}
+            >
+              Save photo
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -458,6 +547,7 @@ function ModerationTable({
   onArchive,
   onDelete,
   onEdit,
+  onUpdatePhoto,
   page,
   pageSize,
   hasNext,
@@ -472,6 +562,7 @@ function ModerationTable({
   onArchive: (id: string, eventName: string) => void;
   onDelete: (achievement: AdminAchievement) => void;
   onEdit: (achievement: AdminAchievement) => void;
+  onUpdatePhoto: (achievement: AdminAchievement) => void;
   page: number;
   pageSize: number;
   hasNext: boolean;
@@ -605,6 +696,7 @@ function ModerationTable({
           onDelete(achievement);
         }}
         onEdit={onEdit}
+        onUpdatePhoto={onUpdatePhoto}
       />
     </>
   );

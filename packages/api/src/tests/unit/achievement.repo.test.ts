@@ -281,7 +281,7 @@ function makeAdminListConn(rows: any[]) {
   const limit = mock(() => ({ offset }));
   const orderBy = mock(() => ({ limit }));
   const where = mock(() => ({ orderBy }));
-  const leftJoin = mock(() => ({ where }));
+  const leftJoin = mock(() => ({ leftJoin, where }));
   const from = mock(() => ({ leftJoin }));
   const select = mock(() => ({ from }));
   return { select, from, leftJoin, where, orderBy, limit, offset };
@@ -295,7 +295,7 @@ describe("adminList", () => {
     const result = await repo.adminList(conn as any, { limit: 50, offset: 0 });
 
     expect(result).toEqual(rows);
-    expect(conn.leftJoin).toHaveBeenCalledTimes(1);
+    expect(conn.leftJoin).toHaveBeenCalledTimes(2);
     expect(conn.limit).toHaveBeenCalledWith(50);
     expect(conn.offset).toHaveBeenCalledWith(0);
   });

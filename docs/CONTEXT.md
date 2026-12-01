@@ -2374,7 +2374,7 @@ contract change.
 `apps/web/src/components/dashboard/app-sidebar.tsx` groups admin links by task:
 
 - **Overview:** Dashboard, Operations.
-- **Teaching:** Bookings, Classes, Session reports, Tutors.
+- **Teaching:** Bookings, Classes, Session reports, Students, Tutors.
 - **Finance:** Tutor payouts, KOL commissions, Economy.
 - **Content & reviews:** Competitions, Achievements, Knowledge access, FAQ.
 
@@ -2982,7 +2982,7 @@ when set to false.
 
 ### `tutorInvite` (tutor-invite.ts) — CHECK status, revoked_by/at fields
 
-### `achievement` (achievement.ts) — CHECK status; private `evidence_url`, optional admin-managed public `documentation_url`, `awarding_date`
+### `achievement` (achievement.ts) — CHECK status; private `evidence_url`, optional student- or admin-supplied public awarding photo in `documentation_url`, `awarding_date`
 
 ### `auditLog` (audit-log.ts) — CHECK actor_type, before/after state jsonb
 
@@ -3030,6 +3030,7 @@ All procedures are POST (oRPC convention). Auth via session cookies.
 ### Admin Module (admin)
 
 - `listUsers`, `searchUsers`, `setRole`, `getWallet`, `listLedgerEntries`, tutor payout report/preview/prepare/record/void/reconciliation, tax defaults/override, `getV3EconomySettings`, `previewV3EconomySettings`, `saveV3EconomySettings`
+- `listUsers` accepts optional name/email/ID search and role filters and joins each user's `studentProfile` contact fields. The admin `/admin-students` directory uses it to show phone, school, grade, parent contact, and contact-consent details in a searchable table with a detail drawer, closing the gap where admins could only see a student's name and email inside an achievement row.
 
 ### AdminKnowledgeBank Module (admin)
 
@@ -3079,13 +3080,13 @@ The tutor `/profile` editor presents Education, Achievements, and Experiences in
 ### Achievement Module (protected + admin + public)
 
 - `list`, `create`, `update`, `delete`
-- `adminList`, `adminUpdate`, `adminReview`
+- `adminList`, `adminUpdate`, `adminSetDocumentation`, `adminReview`
 - `listApproved` (public — consumed by the public `cogito-acad` achievement archive and homepage preview)
-- The student `/achievements` list and admin `/admin-achievements` moderation queue use compact, horizontally scrollable Selia tables with minimum column widths; each row opens a shared detail drawer for category, level, description, location, attachments, notes, and available edit/delete or correct/approve/reject actions. The drawer presents metadata as consistent labeled values while retaining a semantic status badge, opens as a swipe-down bottom sheet below the `sm` breakpoint, and becomes a right-side drawer at `sm` and above. Evidence and public-documentation attachments open in a lightweight image preview with an original-file fallback. The student summary counts use the same compact label-and-pill cards as the admin moderation counts; the three admin moderation counts stay in one compact row even below `sm`. Table containers remain full-bleed within their card bodies, but a table followed by shared pagination preserves its bottom spacing so the last row's hover surface does not visually run into the pagination divider. Page/card wrappers stay constrained to the viewport so only the table content scrolls horizontally. This is presentation-only and does not change the achievement RPC or persistence contract.
+- The student `/achievements` list and admin `/admin-achievements` moderation queue use compact, horizontally scrollable Selia tables with minimum column widths; each row opens a shared detail drawer for category, level, description, location, attachments, notes, and available edit/delete or correct/approve/reject actions. The drawer presents metadata as consistent labeled values while retaining a semantic status badge, opens as a swipe-down bottom sheet below the `sm` breakpoint, and becomes a right-side drawer at `sm` and above. Evidence and awarding-photo attachments open in a lightweight image preview with an original-file fallback. Admin rows and the detail drawer include the student's phone and parent phone when available; the drawer also offers an **Add/Change awarding photo** action backed by `adminSetDocumentation`. The student summary counts use the same compact label-and-pill cards as the admin moderation counts; the three admin moderation counts stay in one compact row even below `sm`. Table containers remain full-bleed within their card bodies, but a table followed by shared pagination preserves its bottom spacing so the last row's hover surface does not visually run into the pagination divider. Page/card wrappers stay constrained to the viewport so only the table content scrolls horizontally. This is presentation-only and does not change the achievement RPC or persistence contract.
 - The public projection is an allowlist: it includes approved + visible records and the owner's display name, but never `userId` or private `evidenceUrl`. Optional activity documentation remains public-safe.
-- Student achievement levels are presented in this order: `International`, `National`, `Province/State`, `City/Regency`, `School`. The student proof field gives Google Drive guidance (upload proof, set General access to “Anyone with the link” + Viewer, then paste the link); students do not provide the public documentation image.
-- The student form uses one clear Location value (for example `Jakarta, Indonesia`, `Geneva, Switzerland`, or `Online`) and a long-answer `Brief Description` field with a ranked-result example. The public documentation image is an admin-only correction field; admins upload it through the shared protected Upload Module (WebP-normalized) instead of pasting a URL. Existing external documentation URLs remain valid, and replacing or clearing the image does not delete the uploaded object.
-- `adminUpdate` lets admins correct all submission fields plus the public documentation image while a record is `pending`/`pending_review`; it uses the row version as a compare-and-swap, writes an `achievement_admin_updated` audit record, and leaves status unchanged until the separate review action.
+- Student achievement levels are presented in this order: `International`, `National`, `Province/State`, `City/Regency`, `School`. The student proof field gives Google Drive guidance (upload proof, set General access to “Anyone with the link” + Viewer, then paste the link). Students also upload their own awarding photo as the public documentation image so admins do not have to chase the photo manually; the image becomes public only after approval.
+- The student form uses one clear Location value (for example `Jakarta, Indonesia`, `Geneva, Switzerland`, or `Online`) and a long-answer `Brief Description` field with a ranked-result example. The awarding photo is uploaded through the shared protected Upload Module (WebP-normalized) by the student or, when correcting a record, by an admin. Existing external documentation URLs remain valid, and replacing or clearing the image does not delete the uploaded object.
+- `adminUpdate` lets admins correct all submission fields plus the public awarding photo while a record is `pending`/`pending_review`; it uses the row version as a compare-and-swap, writes an `achievement_admin_updated` audit record, and leaves status unchanged until the separate review action. `adminSetDocumentation` is a narrower audited action that can attach, replace, or clear the awarding photo at any non-deleted status, including approved records, so a missing photo can be filled in without reopening reviewed content.
 - Admin soft-delete/restore commits its row mutation and audit record atomically. Aggregate moderation counts exclude soft-deleted rows.
 - The achievement form uses the shared Selia calendar; selected/today states are drawn on the rounded day button rather than its square grid cell. Add, edit, and admin-correction forms open as swipe-down bottom drawers below the `sm` breakpoint and right-side drawers at `sm` and above. Their portal-based date picker and Category/Level selects render above the drawer so every popup control remains interactive.
 
