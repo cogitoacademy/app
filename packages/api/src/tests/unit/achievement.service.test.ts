@@ -614,6 +614,55 @@ describe("Achievement Service", () => {
       );
     });
 
+    test("rejects a missing achievement", async () => {
+      const repo = {
+        getById: mock(async () => undefined),
+        updateByIdWithVersion: mock(async () => []),
+      };
+      const service = createAchievementService({
+        achievementRepo: repo as any,
+        auditPort: { record: mock(async () => {}) } as any,
+        notificationPort: { writeBestEffort: mock(async () => {}) } as any,
+        db: makeDb(),
+      });
+
+      await expect(
+        service.adminSetDocumentation("admin1", {
+          achievementId: "missing",
+          version: 1,
+          documentationUrl: null,
+        }),
+      ).rejects.toThrow(/achievement not found/i);
+    });
+
+    test("rejects a soft-deleted achievement", async () => {
+      const repo = {
+        getById: mock(async () => ({
+          id: "a1",
+          userId: "u1",
+          status: "approved",
+          documentationUrl: null,
+          deletedAt: new Date(),
+          version: 4,
+        })),
+        updateByIdWithVersion: mock(async () => []),
+      };
+      const service = createAchievementService({
+        achievementRepo: repo as any,
+        auditPort: { record: mock(async () => {}) } as any,
+        notificationPort: { writeBestEffort: mock(async () => {}) } as any,
+        db: makeDb(),
+      });
+
+      await expect(
+        service.adminSetDocumentation("admin1", {
+          achievementId: "a1",
+          version: 4,
+          documentationUrl: null,
+        }),
+      ).rejects.toThrow(/achievement not found/i);
+    });
+
     test("throws on a stale photo update", async () => {
       const repo = {
         getById: mock(async () => ({
