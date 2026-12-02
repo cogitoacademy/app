@@ -200,6 +200,7 @@ export function AchievementTable({
                         <Button
                           variant="tertiary"
                           size="sm"
+                          className="whitespace-nowrap"
                           onClick={() => setSelectedAchievement(achievement)}
                         >
                           <IconEye /> View details

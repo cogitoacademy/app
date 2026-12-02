@@ -252,7 +252,7 @@ function StudentTable({
                 <TableHead className="min-w-44">Parent / guardian</TableHead>
                 <TableHead className="min-w-44">School</TableHead>
                 <TableHead className="min-w-32">Joined</TableHead>
-                <TableHead className="min-w-32 text-right">Details</TableHead>
+                <TableHead className="min-w-36 text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -315,6 +315,7 @@ function StudentTable({
                       <Button
                         variant="tertiary"
                         size="sm"
+                        className="whitespace-nowrap"
                         onClick={() => onOpen(student)}
                       >
                         <IconUser /> View details
