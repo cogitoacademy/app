@@ -97,6 +97,22 @@ export function createReferralHandler(service: ReferralService) {
     }) =>
       run(() => service.setKolCampaignPaused(context.session!.user.id, input)),
 
+    extendKolCampaign: ({
+      context,
+      input,
+    }: {
+      context: Context;
+      input: Parameters<ReferralService["extendKolCampaign"]>[1];
+    }) => run(() => service.extendKolCampaign(context.session!.user.id, input)),
+
+    retireKolCampaign: ({
+      context,
+      input,
+    }: {
+      context: Context;
+      input: Parameters<ReferralService["retireKolCampaign"]>[1];
+    }) => run(() => service.retireKolCampaign(context.session!.user.id, input)),
+
     listKolCommissions: ({
       input,
     }: {

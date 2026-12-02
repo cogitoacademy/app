@@ -55,7 +55,9 @@ import type {
   recordKolTransferInput,
   adjustKolCommissionInput,
   CreateKolCampaignInput,
+  ExtendKolCampaignInput,
   ListKolCommissionsInput,
+  RetireKolCampaignInput,
   SetKolCampaignPausedInput,
   UpdateReferralSettingsInput,
 } from "./referral.types";
@@ -709,7 +711,101 @@ export function createReferralService(deps: {
     });
   }
 
-  async function retireKolCampaign(code: string) {
+  async function extendKolCampaign(
+    adminId: string,
+    input: ExtendKolCampaignInput,
+  ) {
+    return db.transaction(async (tx) => {
+      const [campaign] = await tx
+        .select()
+        .from(referralCampaign)
+        .where(eq(referralCampaign.id, input.id))
+        .for("update");
+      if (!campaign) {
+        throw new ReferralError(
+          "REFERRAL_CAMPAIGN_INVALID",
+          "Campaign not found.",
+        );
+      }
+      if (campaign.retiredAt)
+        throw new ReferralError(
+          "REFERRAL_CAMPAIGN_INVALID",
+          "Retired campaigns cannot be changed.",
+        );
+      if (input.expiresAt <= campaign.expiresAt) {
+        throw new ReferralError(
+          "REFERRAL_CAMPAIGN_INVALID",
+          "The new expiry must be later than the current expiry.",
+        );
+      }
+      if (input.expiresAt <= now()) {
+        throw new ReferralError(
+          "REFERRAL_CAMPAIGN_INVALID",
+          "The new expiry must be in the future.",
+        );
+      }
+      const updated = (
+        await tx
+          .update(referralCampaign)
+          .set({ expiresAt: input.expiresAt })
+          .where(eq(referralCampaign.id, campaign.id))
+          .returning()
+      )[0]!;
+      await audit.record({
+        db: tx,
+        actorId: adminId,
+        actorType: "admin",
+        action: "kol_referral_campaign_extended",
+        targetId: updated.id,
+        targetType: "referral_campaign",
+        beforeState: { expiresAt: campaign.expiresAt },
+        afterState: { expiresAt: updated.expiresAt },
+        details: { reason: input.reason },
+      });
+      return updated;
+    });
+  }
+
+  async function retireKolCampaign(
+    adminId: string,
+    input: RetireKolCampaignInput,
+  ) {
+    return db.transaction(async (tx) => {
+      const [campaign] = await tx
+        .select()
+        .from(referralCampaign)
+        .where(eq(referralCampaign.id, input.id))
+        .for("update");
+      if (!campaign) {
+        throw new ReferralError(
+          "REFERRAL_CAMPAIGN_INVALID",
+          "Campaign not found.",
+        );
+      }
+      if (campaign.retiredAt) return campaign;
+      const updated = (
+        await tx
+          .update(referralCampaign)
+          .set({ retiredAt: now() })
+          .where(eq(referralCampaign.id, campaign.id))
+          .returning()
+      )[0]!;
+      await audit.record({
+        db: tx,
+        actorId: adminId,
+        actorType: "admin",
+        action: "kol_referral_campaign_retired",
+        targetId: updated.id,
+        targetType: "referral_campaign",
+        beforeState: { retiredAt: campaign.retiredAt },
+        afterState: { retiredAt: updated.retiredAt },
+        details: { reason: input.reason },
+      });
+      return updated;
+    });
+  }
+
+  async function retireKolCampaignByCode(code: string) {
     return db.transaction(async (tx) => {
       const [row] = await tx
         .select({ campaign: referralCampaign })
@@ -1703,6 +1799,8 @@ export function createReferralService(deps: {
     updateSettings,
     createKolCampaign,
     retireKolCampaign,
+    retireKolCampaignByCode,
+    extendKolCampaign,
     listKolCampaigns,
     setKolCampaignPaused,
     recordSuccessfulKolTopUp,

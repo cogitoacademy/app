@@ -1611,4 +1611,58 @@ describe("KOL settlement PostgreSQL acceptance (parent-owned)", () => {
       }),
     ).rejects.toMatchObject({ code: "REFERRAL_CAMPAIGN_INVALID" });
   });
+
+  test("extending an expired campaign reopens signup and retirement stops it", async () => {
+    const code = `K${crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
+    const campaign = await referral.createKolCampaign(adminId, {
+      welcomeMarks: 0,
+      name: "Expiry boundary",
+      code,
+      activationAt: new Date("2099-01-01T00:00:00.000Z"),
+      expiresAt: new Date("2100-01-01T00:00:00.000Z"),
+      attributionWindowDays: 90,
+      flatAmountIdr: 0,
+      percentBps: 500,
+    });
+    ownedCampaignIds.push(campaign.id);
+
+    const expiredUser = await student();
+    await expect(
+      db.transaction((tx) =>
+        referral.applyEmailSignupChoice(tx, {
+          userId: expiredUser,
+          code,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_REFERRAL_CODE" });
+
+    const extended = await referral.extendKolCampaign(adminId, {
+      id: campaign.id,
+      expiresAt: new Date("2101-01-01T00:00:00.000Z"),
+      reason: "Client asked to extend the campaign",
+    });
+    expect(extended.expiresAt).toEqual(new Date("2101-01-01T00:00:00.000Z"));
+    expect(extended.percentBps).toBe(campaign.percentBps);
+    expect(extended.attributionWindowDays).toBe(campaign.attributionWindowDays);
+
+    const allowedUser = await student();
+    const choice = await db.transaction((tx) =>
+      referral.applyEmailSignupChoice(tx, { userId: allowedUser, code }),
+    );
+    expect(choice.campaignId).toBe(campaign.id);
+
+    await referral.retireKolCampaign(adminId, {
+      id: campaign.id,
+      reason: "Client retired the campaign",
+    });
+    const retiredUser = await student();
+    await expect(
+      db.transaction((tx) =>
+        referral.applyEmailSignupChoice(tx, {
+          userId: retiredUser,
+          code,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_REFERRAL_CODE" });
+  });
 });

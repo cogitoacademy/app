@@ -43,7 +43,15 @@ function fixture(results: unknown[][], saveReturnsRow = true) {
     update: () => ({
       set: (value: Record<string, unknown>) => {
         updates.push(value);
-        return { where: async () => undefined };
+        const query = {
+          where: () => query,
+          returning: async () => [{ id: "updated-id", ...value }],
+          // Existing service paths await `.where(...)` directly.
+          // eslint-disable-next-line unicorn/no-thenable
+          then: (resolve: (value: unknown) => unknown) =>
+            Promise.resolve(undefined).then(resolve),
+        };
+        return query;
       },
     }),
   };
@@ -93,7 +101,9 @@ test.each([true, false])(
 
 test("retiring an unknown KOL code rejects without mutation", async () => {
   const f = fixture([[]]);
-  await expect(f.service.retireKolCampaign("missing")).rejects.toMatchObject({
+  await expect(
+    f.service.retireKolCampaignByCode("missing"),
+  ).rejects.toMatchObject({
     code: "REFERRAL_CAMPAIGN_INVALID",
     message: "Campaign not found.",
   });
@@ -106,9 +116,129 @@ test("retiring an already retired KOL campaign preserves its original retirement
     retiredAt: new Date("2026-10-01T00:00:00Z"),
   };
   const f = fixture([[{ campaign }]]);
-  expect(await f.service.retireKolCampaign(" retired ")).toBe(campaign);
+  expect(await f.service.retireKolCampaignByCode(" retired ")).toBe(campaign);
   expect(f.updates).toEqual([]);
   expect(f.audit.record).not.toHaveBeenCalled();
+});
+
+test("campaign expiry extension requires a later future expiry", async () => {
+  const expired = {
+    id: "expired",
+    expiresAt: new Date("2026-10-01T00:00:00Z"),
+    retiredAt: null,
+  };
+  const f = fixture([
+    [],
+    [{ ...expired, retiredAt: new Date("2026-10-02T00:00:00Z") }],
+    [expired],
+    [expired],
+  ]);
+  await expect(
+    f.service.extendKolCampaign("admin", {
+      id: "missing",
+      expiresAt: new Date("2026-12-01T00:00:00Z"),
+      reason: "Client request",
+    }),
+  ).rejects.toMatchObject({ message: "Campaign not found." });
+  await expect(
+    f.service.extendKolCampaign("admin", {
+      id: "retired",
+      expiresAt: new Date("2026-12-01T00:00:00Z"),
+      reason: "Client request",
+    }),
+  ).rejects.toMatchObject({ message: "Retired campaigns cannot be changed." });
+  await expect(
+    f.service.extendKolCampaign("admin", {
+      id: "expired",
+      expiresAt: new Date("2026-09-01T00:00:00Z"),
+      reason: "Client request",
+    }),
+  ).rejects.toMatchObject({
+    message: "The new expiry must be later than the current expiry.",
+  });
+  await expect(
+    f.service.extendKolCampaign("admin", {
+      id: "expired",
+      expiresAt: new Date("2026-10-15T00:00:00Z"),
+      reason: "Client request",
+    }),
+  ).rejects.toMatchObject({
+    message: "The new expiry must be in the future.",
+  });
+  expect(f.updates).toEqual([]);
+  expect(f.audit.record).not.toHaveBeenCalled();
+});
+
+test("campaign expiry extension updates only the expiry and audits the reason", async () => {
+  const campaign = {
+    id: "campaign-id",
+    expiresAt: new Date("2026-10-01T00:00:00Z"),
+    retiredAt: null,
+  };
+  const nextExpiry = new Date("2026-12-01T00:00:00Z");
+  const f = fixture([[campaign]]);
+  expect(
+    await f.service.extendKolCampaign("admin-id", {
+      id: campaign.id,
+      expiresAt: nextExpiry,
+      reason: "Client asked to extend the November campaign",
+    }),
+  ).toMatchObject({ id: "updated-id", expiresAt: nextExpiry });
+  expect(f.updates).toEqual([{ expiresAt: nextExpiry }]);
+  expect(f.audit.record).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: "kol_referral_campaign_extended",
+      targetId: "updated-id",
+      beforeState: { expiresAt: campaign.expiresAt },
+      afterState: { expiresAt: nextExpiry },
+      details: { reason: "Client asked to extend the November campaign" },
+    }),
+  );
+});
+
+test("retiring a campaign by id is audited and idempotent", async () => {
+  const alreadyRetired = {
+    id: "retired",
+    retiredAt: new Date("2026-10-01T00:00:00Z"),
+  };
+  const campaign = {
+    id: "campaign-id",
+    retiredAt: null,
+  };
+  const f = fixture([[], [alreadyRetired], [campaign]]);
+  await expect(
+    f.service.retireKolCampaign("admin", {
+      id: "missing",
+      reason: "Stop campaign",
+    }),
+  ).rejects.toMatchObject({ message: "Campaign not found." });
+  expect(
+    await f.service.retireKolCampaign("admin", {
+      id: alreadyRetired.id,
+      reason: "Stop campaign",
+    }),
+  ).toBe(alreadyRetired);
+  expect(f.updates).toEqual([]);
+  expect(f.audit.record).not.toHaveBeenCalled();
+  expect(
+    await f.service.retireKolCampaign("admin", {
+      id: campaign.id,
+      reason: "Stop campaign",
+    }),
+  ).toMatchObject({
+    id: "updated-id",
+    retiredAt: new Date("2026-10-28T00:00:00Z"),
+  });
+  expect(f.updates).toEqual([{ retiredAt: new Date("2026-10-28T00:00:00Z") }]);
+  expect(f.audit.record).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: "kol_referral_campaign_retired",
+      targetId: "updated-id",
+      beforeState: { retiredAt: null },
+      afterState: { retiredAt: new Date("2026-10-28T00:00:00Z") },
+      details: { reason: "Stop campaign" },
+    }),
+  );
 });
 
 test.each([

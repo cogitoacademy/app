@@ -74,7 +74,7 @@ mock.module("../../modules/referral/referral.service", () => ({
     };
     return {
       createKolCampaign: async () => campaign,
-      retireKolCampaign: async () => campaign,
+      retireKolCampaignByCode: async () => campaign,
     };
   },
 }));

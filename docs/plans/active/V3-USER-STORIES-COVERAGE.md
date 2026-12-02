@@ -1249,7 +1249,11 @@ commission, so that KOL terms lock at signup.
 - Code is unique, uppercase, and 4-32 letters or digits.
 - Campaign requires a name, expiry, attribution window, and at least one
   nonzero commission type.
-- Saved terms cannot be edited.
+- Saved commission, attribution, code and welcome-Marks terms cannot be edited.
+- Campaign expiry can be extended to a later future date without changing saved
+  terms; extension and retirement require a reason and are audited.
+- A campaign can be retired to stop new signups while preserving attribution and
+  commission history. The code stays reserved and cannot be reused.
 - Activation defaults to now and expiry is explicit.
 - Wrong percent precision is rejected; fields remain after failure.
 
