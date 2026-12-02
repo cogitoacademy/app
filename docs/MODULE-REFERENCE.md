@@ -1793,8 +1793,8 @@ active-grant override to `knowledgeBankEligible`.
 - `achievement.errors.ts` — `AchievementNotFoundError`, `AchievementNotOwnedError`, `AchievementNotEditableError`, `OptimisticLockError`
 - `achievement.repo.ts` — CRUD with optimistic locking (`updateWithVersion`, `updateByIdWithVersion`, `deleteWithVersion`), soft-delete/restore, and active-row aggregates
 - `achievement.service.ts` — Ownership checks, admin correction/review/delete/restore workflow, audit and optimistic lock handling
-- `achievement.handler.ts` — `list`, `stats`, `listApproved`, `create`, `update`, `remove`, `adminList`, `adminStats`, `adminUpdate`, `adminDelete`, `adminRestore`, `adminReview`
-- `achievement.router.ts` — Protected list/stats routes, admin list/stats/correction/review routes, public `listApproved` route
+- `achievement.handler.ts` — `list`, `stats`, `listApproved`, `create`, `update`, `remove`, `adminList`, `adminStats`, `adminUpdate`, `adminSetDocumentation`, `adminDelete`, `adminRestore`, `adminReview`
+- `achievement.router.ts` — Protected list/stats routes, admin list/stats/correction/awarding-photo/review routes, public `listApproved` route
 
 **Service Methods:**
 
@@ -1807,6 +1807,7 @@ active-grant override to `knowledgeBankEligible`.
 - `adminList(input)` — Server-paginated list with optional status filter; `pending` includes `pending_review`
 - `adminStats()` — Returns aggregate moderation counts for non-deleted rows without a page limit
 - `adminUpdate(adminId, input)` — Corrects a `pending`/`pending_review` submission with optimistic locking, before/after audit content, and no status change; admins can also set or clear `documentationUrl`
+- `adminSetDocumentation(adminId, input)` — Attaches, replaces, or clears the public awarding photo at any non-deleted review status, including approved records. Uses optimistic locking, writes an `achievement_documentation_updated` audit record, and leaves status/content unchanged
 - `adminDelete(adminId, achievementId)` / `adminRestore(adminId, achievementId)` — Soft-delete or restore an achievement and write its audit record in the same transaction
 - `adminReview(id, status, adminNote?)` — Moderation action. **F12:** transition table — `pending`/`pending_review` → `approved`/`rejected`/`archived`; `approved`/`rejected` → `archived`; `archived` → `approved`/`rejected` (restore). Other transitions throw `AchievementNotEditableError`. Reads and updates inside one transaction using the current status/version as a compare-and-swap; a lost race throws `OptimisticLockError` before notification/audit side effects. Notifies the owner and writes an `achievement_{status}` audit record after success
 
@@ -1816,19 +1817,19 @@ active-grant override to `knowledgeBankEligible`.
 
 - Achievements start in `pending` status
 - Only the owning student can create/update/delete their achievements
-- `awardingDate` is the canonical award date; `evidenceUrl` is private verification material available to the owning student and admin workflows, while `documentationUrl` is optional public-safe documentation controlled by admins. Both accept only HTTP(S) URLs up to 2048 characters
-- Student create/update schemas exclude `documentationUrl`; the student form presents the level options in `International`, `National`, `Province/State`, `City/Regency`, `School` order and instructs students to share Google Drive proof with “Anyone with the link can view” + Viewer
+- `awardingDate` is the canonical award date; `evidenceUrl` is private verification material available to the owning student and admin workflows, while `documentationUrl` is the optional public awarding photo. Both accept only HTTP(S) URLs up to 2048 characters
+- Student create/update schemas accept `documentationUrl` so students can upload their own awarding photo alongside the private proof link. The photo still becomes public only after admin approval, and admins can replace it through either submission correction or the dedicated awarding-photo action. The student form presents the level options in `International`, `National`, `Province/State`, `City/Regency`, `School` order and instructs students to share Google Drive proof with “Anyone with the link can view” + Viewer
 - The student form uses one explicit location value such as `Jakarta, Indonesia`, `Geneva, Switzerland`, or `Online`, and a long-answer `Brief Description` field with a ranked-result example
 - `listApprovedPublic()` must select only public-safe fields. It must not return `userId` or `evidenceUrl`; the public site uses `displayName` and `documentationUrl` when rendering an approved record.
 - The student and admin achievement forms use a responsive Selia drawer: bottom with downward dismissal below `sm`, right-side with rightward dismissal at `sm` and above. Shared portal controls for Category, Level, and Awarding Date must remain above the drawer layer.
 - Optimistic locking prevents lost updates (`version` field)
-- Admin correction is allowed only for `pending`/`pending_review`, can update every submission field plus public documentation, writes an audit snapshot, and does not change status; admin review changes status to `approved` or `rejected`
+- Admin correction is allowed only for `pending`/`pending_review`, can update every submission field plus public documentation, writes an audit snapshot, and does not change status; admin review changes status to `approved` or `rejected`. The narrower `adminSetDocumentation` action remains available for approved records so a missing awarding photo can be added without reopening reviewed content
 - Admin soft-delete/restore commits its row mutation and audit record atomically; aggregate moderation counts exclude soft-deleted rows unless an admin explicitly requests deleted rows
 - Student and admin list pages use database pagination; the UI may request one extra row as a `hasNext` sentinel, but never loads the complete achievement collection into the browser.
 
 **Web presentation:**
 
-- The student `/achievements` list and admin `/admin-achievements` queue use compact minimum-width Selia tables with status/date/identity columns and a **View details** entry point. A shared detail drawer holds the full submission metadata as consistent label/value fields with a semantic badge reserved for status, plus attachments, moderator notes, and the relevant pending edit/delete or correct/approve/reject actions. It renders as a bottom sheet with downward dismissal on mobile and switches to a right-side drawer from the `sm` breakpoint. Evidence and public-documentation links open in a simple image dialog; unsupported image URLs retain an **Open original** escape hatch. Student summary counts use the same compact label-and-pill card treatment as the admin queue counts. Page/card wrappers remain constrained to the viewport, so only the table content scrolls horizontally. These layouts do not change service behavior, RPC inputs/outputs, or stored data.
+- The student `/achievements` list and admin `/admin-achievements` queue use compact minimum-width Selia tables with status/date/identity columns and a **View details** entry point. A shared detail drawer holds the full submission metadata as consistent label/value fields with a semantic badge reserved for status, plus attachments, moderator notes, and the relevant pending edit/delete or correct/approve/reject actions. It renders as a bottom sheet with downward dismissal on mobile and switches to a right-side drawer from the `sm` breakpoint. Evidence and awarding-photo links open in a simple image dialog; unsupported image URLs retain an **Open original** escape hatch. Admin rows and the drawer include the student's phone and parent phone when available, and the drawer exposes the audited **Add/Change awarding photo** action. Student summary counts use the same compact label-and-pill card treatment as the admin queue counts. Page/card wrappers remain constrained to the viewport, so only the table content scrolls horizontally. These layouts do not change service behavior, RPC inputs/outputs, or stored data.
 
 ---
 
@@ -1863,7 +1864,7 @@ automatically each calendar week.
 **Service Methods:**
 
 - `getDashboardAnalytics(input?)` — Returns normalized preset/custom-range booking and signup trends, current/rolling account activity, student Marks ownership, lifetime paid conversion, selected-range payment/refund revenue, live booking-state portfolio, period modality/category breakdowns, selected-period booking-record counts by saved pricing engine (`v3`, `legacy`, `other`, `missing`), the selected-period student funnel, top-8 booked categories with published tutor counts, and the current support-ticket SLA snapshot; trend dates are filled with zero rows using WIB boundaries
-- `listUsers(opts)` — Paginated user list
+- `listUsers(opts)` — Paginated user list with optional name/email/ID search and role filter. Rows include the student profile's phone, school, grade, parent contact, and contact-consent fields for the admin `/admin-students` directory.
 - `searchUsers({ query, limit? })` — Returns a bounded identity projection for admin lookup, matching name, email, or user ID
 - `setRole(userId, role, adminId)` — Changes user role; throws `LastAdminError` if removing last admin; optimistic lock via `expectedRole`; records audit log
 - `getWallet({ userId })` — Returns any user's wallet balances; throws `WalletNotFoundError`

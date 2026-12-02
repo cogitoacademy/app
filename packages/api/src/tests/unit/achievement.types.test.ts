@@ -8,6 +8,7 @@ import {
   achievementListInput,
   adminListInput,
   adminReviewInput,
+  adminSetDocumentationInput,
 } from "../../modules/achievement/achievement.types";
 
 describe("Achievement Types (Zod schemas)", () => {
@@ -77,17 +78,19 @@ describe("Achievement Types (Zod schemas)", () => {
     expect(result.success).toBe(false);
   });
 
-  test("studentAchievementInput strips public documentation images", () => {
+  test("studentAchievementInput accepts an awarding photo", () => {
     const result = studentAchievementInput.safeParse({
       eventName: "Olympiad",
       category: "competition",
       award: "Gold",
       level: "National",
-      documentationUrl: "https://example.com/public-proof.jpg",
+      documentationUrl: "https://example.com/awarding-photo.jpg",
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data).not.toHaveProperty("documentationUrl");
+      expect(result.data.documentationUrl).toBe(
+        "https://example.com/awarding-photo.jpg",
+      );
     }
   });
 
@@ -115,18 +118,20 @@ describe("Achievement Types (Zod schemas)", () => {
     expect(withVersion.success).toBe(true);
   });
 
-  test("updateAchievementInput does not forward public documentation images", () => {
+  test("updateAchievementInput forwards awarding photo updates", () => {
     const result = updateAchievementInput.safeParse({
       id: "a1",
       version: 1,
       data: {
         description: "Corrected result",
-        documentationUrl: "https://example.com/public-proof.jpg",
+        documentationUrl: "https://example.com/awarding-photo.jpg",
       },
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.data).not.toHaveProperty("documentationUrl");
+      expect(result.data.data.documentationUrl).toBe(
+        "https://example.com/awarding-photo.jpg",
+      );
     }
   });
 
@@ -200,6 +205,30 @@ describe("Achievement Types (Zod schemas)", () => {
     ).toBe(false);
     expect(achievementListInput.safeParse({ limit: 0 }).success).toBe(false);
     expect(achievementListInput.safeParse({ offset: -1 }).success).toBe(false);
+  });
+
+  test("adminSetDocumentationInput accepts a photo or a clear action", () => {
+    expect(
+      adminSetDocumentationInput.safeParse({
+        achievementId: "a1",
+        version: 2,
+        documentationUrl: "https://example.com/awarding-photo.jpg",
+      }).success,
+    ).toBe(true);
+    expect(
+      adminSetDocumentationInput.safeParse({
+        achievementId: "a1",
+        version: 2,
+        documentationUrl: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      adminSetDocumentationInput.safeParse({
+        achievementId: "a1",
+        version: 2,
+        documentationUrl: "javascript:alert(1)",
+      }).success,
+    ).toBe(false);
   });
 
   test("adminReviewInput validates status enum", () => {

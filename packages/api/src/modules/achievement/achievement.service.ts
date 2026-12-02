@@ -61,6 +61,12 @@ export interface AdminReviewInput {
   adminNote?: string;
 }
 
+export interface AdminSetDocumentationInput {
+  achievementId: string;
+  version: number;
+  documentationUrl: string | null;
+}
+
 /**
  * F12: moderation transition table. `approved`/`rejected` achievements can be
  * archived (hidden from public surfacing); archived ones can be restored to
@@ -242,6 +248,47 @@ export function createAchievementService(deps: {
     });
   }
 
+  /**
+   * Lets an admin attach or replace the public awarding photo at any review
+   * status. This is intentionally narrower than `adminUpdate` so approved
+   * records can receive a photo without reopening their reviewed content.
+   */
+  async function adminSetDocumentation(
+    adminId: string,
+    input: AdminSetDocumentationInput,
+  ) {
+    return db.transaction(async (tx) => {
+      const existing = await achievementRepo.getById(tx, input.achievementId);
+      if (!existing || existing.deletedAt) {
+        throw new AchievementNotFoundError(input.achievementId);
+      }
+
+      const [updated] = await achievementRepo.updateByIdWithVersion(
+        tx,
+        input.achievementId,
+        input.version,
+        { documentationUrl: input.documentationUrl },
+      );
+      if (!updated) {
+        throw new OptimisticLockError(input.achievementId, input.version);
+      }
+
+      await auditPort.record({
+        db: tx,
+        actorId: adminId,
+        actorType: ACTOR_TYPE.ADMIN,
+        action: "achievement_documentation_updated",
+        targetId: input.achievementId,
+        targetType: "achievement",
+        beforeState: { documentationUrl: existing.documentationUrl },
+        afterState: { documentationUrl: updated.documentationUrl },
+        details: { previousStatus: existing.status },
+      });
+
+      return updated;
+    });
+  }
+
   async function remove(userId: string, id: string, expectedVersion: number) {
     const existing = await achievementRepo.findByIdForUser(db, id, userId);
     validateDelete(existing);
@@ -386,6 +433,7 @@ export function createAchievementService(deps: {
     create,
     update,
     adminUpdate,
+    adminSetDocumentation,
     remove,
     adminList,
     adminStats,

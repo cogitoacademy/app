@@ -12,6 +12,7 @@ import type {
   achievementStatsInput,
   adminReviewInput,
   adminDeleteInput,
+  adminSetDocumentationInput,
 } from "./achievement.types";
 import type { AchievementService } from "./achievement.service";
 
@@ -24,6 +25,7 @@ type AdminListInput = z.infer<typeof adminListInput>;
 type AchievementStatsInput = z.infer<typeof achievementStatsInput>;
 type AdminReviewInput = z.infer<typeof adminReviewInput>;
 type AdminDeleteInput = z.infer<typeof adminDeleteInput>;
+type AdminSetDocumentationInput = z.infer<typeof adminSetDocumentationInput>;
 
 export function createAchievementHandler(deps: {
   achievementService: AchievementService;
@@ -100,6 +102,23 @@ export function createAchievementHandler(deps: {
   }) {
     return withDomainMap(
       () => achievementService.adminUpdate(context.session!.user.id, input),
+      mapAchievementError,
+    );
+  }
+
+  async function adminSetDocumentation({
+    context,
+    input,
+  }: {
+    context: Context;
+    input: AdminSetDocumentationInput;
+  }) {
+    return withDomainMap(
+      () =>
+        achievementService.adminSetDocumentation(
+          context.session!.user.id,
+          input,
+        ),
       mapAchievementError,
     );
   }
@@ -195,6 +214,7 @@ export function createAchievementHandler(deps: {
     create,
     update,
     adminUpdate,
+    adminSetDocumentation,
     remove,
     adminList,
     adminStats,

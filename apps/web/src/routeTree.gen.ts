@@ -33,6 +33,7 @@ import { Route as AppAdminKolCommissionsRouteImport } from './routes/_app.admin-
 import { Route as AppAdminOperationsRouteImport } from './routes/_app.admin-operations'
 import { Route as AppAdminPaymentsRouteImport } from './routes/_app.admin-payments'
 import { Route as AppAdminReferralsRouteImport } from './routes/_app.admin-referrals'
+import { Route as AppAdminStudentsRouteImport } from './routes/_app.admin-students'
 import { Route as AppAdminTutorPayoutsRouteImport } from './routes/_app.admin-tutor-payouts'
 import { Route as AppAdminTutorsRouteImport } from './routes/_app.admin-tutors'
 import { Route as AppAvailabilityRouteImport } from './routes/_app.availability'
@@ -176,6 +177,11 @@ const AppAdminPaymentsRoute = AppAdminPaymentsRouteImport.update({
 const AppAdminReferralsRoute = AppAdminReferralsRouteImport.update({
   id: '/admin-referrals',
   path: '/admin-referrals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminStudentsRoute = AppAdminStudentsRouteImport.update({
+  id: '/admin-students',
+  path: '/admin-students',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminTutorPayoutsRoute = AppAdminTutorPayoutsRouteImport.update({
@@ -329,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/admin-operations': typeof AppAdminOperationsRoute
   '/admin-payments': typeof AppAdminPaymentsRoute
   '/admin-referrals': typeof AppAdminReferralsRoute
+  '/admin-students': typeof AppAdminStudentsRoute
   '/admin-tutor-payouts': typeof AppAdminTutorPayoutsRoute
   '/admin-tutors': typeof AppAdminTutorsRoute
   '/availability': typeof AppAvailabilityRoute
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/admin-operations': typeof AppAdminOperationsRoute
   '/admin-payments': typeof AppAdminPaymentsRoute
   '/admin-referrals': typeof AppAdminReferralsRoute
+  '/admin-students': typeof AppAdminStudentsRoute
   '/admin-tutor-payouts': typeof AppAdminTutorPayoutsRoute
   '/admin-tutors': typeof AppAdminTutorsRoute
   '/availability': typeof AppAvailabilityRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/_app/admin-operations': typeof AppAdminOperationsRoute
   '/_app/admin-payments': typeof AppAdminPaymentsRoute
   '/_app/admin-referrals': typeof AppAdminReferralsRoute
+  '/_app/admin-students': typeof AppAdminStudentsRoute
   '/_app/admin-tutor-payouts': typeof AppAdminTutorPayoutsRoute
   '/_app/admin-tutors': typeof AppAdminTutorsRoute
   '/_app/availability': typeof AppAvailabilityRoute
@@ -483,6 +492,7 @@ export interface FileRouteTypes {
     | '/admin-operations'
     | '/admin-payments'
     | '/admin-referrals'
+    | '/admin-students'
     | '/admin-tutor-payouts'
     | '/admin-tutors'
     | '/availability'
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/admin-operations'
     | '/admin-payments'
     | '/admin-referrals'
+    | '/admin-students'
     | '/admin-tutor-payouts'
     | '/admin-tutors'
     | '/availability'
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/_app/admin-operations'
     | '/_app/admin-payments'
     | '/_app/admin-referrals'
+    | '/_app/admin-students'
     | '/_app/admin-tutor-payouts'
     | '/_app/admin-tutors'
     | '/_app/availability'
@@ -793,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminReferralsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin-students': {
+      id: '/_app/admin-students'
+      path: '/admin-students'
+      fullPath: '/admin-students'
+      preLoaderRoute: typeof AppAdminStudentsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin-tutor-payouts': {
       id: '/_app/admin-tutor-payouts'
       path: '/admin-tutor-payouts'
@@ -988,6 +1007,7 @@ interface AppRouteChildren {
   AppAdminOperationsRoute: typeof AppAdminOperationsRoute
   AppAdminPaymentsRoute: typeof AppAdminPaymentsRoute
   AppAdminReferralsRoute: typeof AppAdminReferralsRoute
+  AppAdminStudentsRoute: typeof AppAdminStudentsRoute
   AppAdminTutorPayoutsRoute: typeof AppAdminTutorPayoutsRoute
   AppAdminTutorsRoute: typeof AppAdminTutorsRoute
   AppAvailabilityRoute: typeof AppAvailabilityRoute
@@ -1031,6 +1051,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminOperationsRoute: AppAdminOperationsRoute,
   AppAdminPaymentsRoute: AppAdminPaymentsRoute,
   AppAdminReferralsRoute: AppAdminReferralsRoute,
+  AppAdminStudentsRoute: AppAdminStudentsRoute,
   AppAdminTutorPayoutsRoute: AppAdminTutorPayoutsRoute,
   AppAdminTutorsRoute: AppAdminTutorsRoute,
   AppAvailabilityRoute: AppAvailabilityRoute,

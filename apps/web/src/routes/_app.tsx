@@ -27,6 +27,7 @@ const routeTitles: Record<string, string> = {
   "/profile": "Profile",
   "/availability": "Availability",
   "/notifications": "Notifications",
+  "/admin-students": "Students",
   "/admin-tutors": "Manage Tutors",
   "/admin-tutor-payouts": "Tutor Payouts",
   "/admin-kol-commissions": "KOL commissions",

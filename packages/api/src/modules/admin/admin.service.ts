@@ -1,6 +1,11 @@
 import { USER_ROLE, ADMIN_DEFAULT_PAGE_LIMIT } from "../../shared/constants";
 import type { DbType } from "../../lib/db";
-import type { AdminRepo, UserRow, UserRole } from "./admin.repo";
+import type {
+  AdminRepo,
+  AdminUserListRow,
+  UserRow,
+  UserRole,
+} from "./admin.repo";
 import type { AdminAuditPort, AdminWalletPort } from "./index";
 import type { BookingPayoutPort, TutorTaxConfigUpdate } from "../booking";
 import {
@@ -135,10 +140,12 @@ export interface DashboardAnalytics {
 export interface ListUsersInput {
   limit?: number;
   offset?: number;
+  query?: string;
+  role?: UserRole;
 }
 
 export interface ListUsersResult {
-  users: UserRow[];
+  users: AdminUserListRow[];
   total: number;
   limit: number;
   offset: number;
@@ -285,10 +292,15 @@ export function createAdminService(deps: {
   ): Promise<ListUsersResult> {
     const limit = input.limit ?? ADMIN_DEFAULT_PAGE_LIMIT;
     const offset = input.offset ?? 0;
+    const query = input.query?.trim() || undefined;
+    const filters =
+      query || input.role ? { query, role: input.role } : undefined;
 
     const [users, total] = await Promise.all([
-      adminRepo.listUsers(db, limit, offset),
-      adminRepo.countUsers(db),
+      filters
+        ? adminRepo.listUsers(db, limit, offset, filters)
+        : adminRepo.listUsers(db, limit, offset),
+      filters ? adminRepo.countUsers(db, filters) : adminRepo.countUsers(db),
     ]);
 
     return { users, total, limit, offset };

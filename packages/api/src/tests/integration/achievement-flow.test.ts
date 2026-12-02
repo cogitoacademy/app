@@ -60,6 +60,7 @@ describe("Achievement review flow", () => {
       location: "Jakarta",
       description: "Juara 1 Olimpiade Matematika",
       subjects: ["Mathematics"],
+      documentationUrl: "https://example.com/awarding-photo.jpg",
     });
     approvedAchievementId = created.id;
     expect(created.status).toBe("pending");
@@ -74,6 +75,9 @@ describe("Achievement review flow", () => {
     expect(row).toBeDefined();
     expect(row!.status).toBe("pending");
     expect(row!.eventName).toBe("Olimpiade Matematika Nasional");
+    expect(row!.documentationUrl).toBe(
+      "https://example.com/awarding-photo.jpg",
+    );
   });
 
   test("student list returns the pending achievement", async () => {

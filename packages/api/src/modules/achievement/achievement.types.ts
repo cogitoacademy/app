@@ -31,10 +31,11 @@ export const achievementInput = z.object({
   documentationUrl: externalHttpUrl.optional(),
 });
 
-/** Student submissions do not choose the public-facing documentation image. */
-export const studentAchievementInput = achievementInput.omit({
-  documentationUrl: true,
-});
+/**
+ * Students provide both the private proof link and, optionally, the public
+ * awarding photo that appears on their achievement card after approval.
+ */
+export const studentAchievementInput = achievementInput;
 
 const achievementUpdateData = z.object({
   eventName: z.string().min(1, "Event name is required").max(255).optional(),
@@ -64,14 +65,10 @@ const versionedAchievementUpdateInput = z.object({
   data: achievementUpdateData,
 });
 
-const studentAchievementUpdateData = achievementUpdateData.omit({
-  documentationUrl: true,
-});
-
 export const updateAchievementInput = z.object({
   id: z.string().max(100),
   version: z.number().int(),
-  data: studentAchievementUpdateData,
+  data: achievementUpdateData,
 });
 export const adminUpdateAchievementInput = versionedAchievementUpdateInput;
 
@@ -117,4 +114,10 @@ export const adminReviewInput = z.object({
 
 export const adminDeleteInput = z.object({
   achievementId: z.string().max(100),
+});
+
+export const adminSetDocumentationInput = z.object({
+  achievementId: z.string().max(100),
+  version: z.number().int(),
+  documentationUrl: externalHttpUrl.nullable(),
 });

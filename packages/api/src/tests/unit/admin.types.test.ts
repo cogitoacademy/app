@@ -67,6 +67,22 @@ describe("Admin Types (Zod schemas)", () => {
     expect(result.success).toBe(true);
   });
 
+  test("listUsersInput accepts search and role filters", () => {
+    const result = listUsersInput.parse({
+      query: "  ada ",
+      role: "student",
+      limit: 10,
+      offset: 20,
+    });
+
+    expect(result).toEqual({
+      query: "ada",
+      role: "student",
+      limit: 10,
+      offset: 20,
+    });
+  });
+
   test("adminSearchUsersInput trims the query and defaults the limit", () => {
     const result = adminSearchUsersInput.safeParse({ query: "  ada " });
     expect(result.success).toBe(true);

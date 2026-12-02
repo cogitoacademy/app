@@ -36,6 +36,7 @@ describe("achievementRouter", () => {
       "adminList",
       "adminRestore",
       "adminReview",
+      "adminSetDocumentation",
       "adminStats",
       "adminUpdate",
       "create",
@@ -78,17 +79,19 @@ describe("achievementRouter", () => {
       expect(result.success).toBe(true);
     });
 
-    test("studentAchievementInput strips public documentation images", () => {
+    test("studentAchievementInput accepts an awarding photo", () => {
       const result = studentAchievementInput.safeParse({
         eventName: "Olympiad",
         category: "other",
         award: "Gold",
         level: "National",
-        documentationUrl: "https://example.com/public-proof.jpg",
+        documentationUrl: "https://example.com/awarding-photo.jpg",
       });
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.data).not.toHaveProperty("documentationUrl");
+        expect(result.data.documentationUrl).toBe(
+          "https://example.com/awarding-photo.jpg",
+        );
       }
     });
 

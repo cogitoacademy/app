@@ -80,6 +80,8 @@ export type StudentAchievementTableItem = {
     name?: string | null;
     email?: string | null;
     image?: string | null;
+    phoneNumber?: string | null;
+    parentPhone?: string | null;
   } | null;
 };
 
@@ -198,6 +200,7 @@ export function AchievementTable({
                         <Button
                           variant="tertiary"
                           size="sm"
+                          className="whitespace-nowrap"
                           onClick={() => setSelectedAchievement(achievement)}
                         >
                           <IconEye /> View details
@@ -252,6 +255,7 @@ export function AchievementDetailDrawer<T extends StudentAchievementTableItem>({
   onApprove,
   onReject,
   onArchive,
+  onUpdatePhoto,
   mutationPending = false,
 }: {
   achievement: T | null;
@@ -263,6 +267,7 @@ export function AchievementDetailDrawer<T extends StudentAchievementTableItem>({
   onApprove?: (id: string, eventName: string) => void;
   onReject?: (id: string, eventName: string) => void;
   onArchive?: (id: string, eventName: string) => void;
+  onUpdatePhoto?: (achievement: T) => void;
   mutationPending?: boolean;
 }) {
   const [isDesktop, setIsDesktop] = useState(false);
@@ -342,6 +347,14 @@ export function AchievementDetailDrawer<T extends StudentAchievementTableItem>({
                         achievement.userId ??
                         "Not provided"}
                     </Text>
+                    {achievement.student?.phoneNumber ? (
+                      <Text className="truncate text-sm text-muted">
+                        {achievement.student.phoneNumber}
+                        {achievement.student.parentPhone
+                          ? ` · Parent: ${achievement.student.parentPhone}`
+                          : ""}
+                      </Text>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -414,12 +427,12 @@ export function AchievementDetailDrawer<T extends StudentAchievementTableItem>({
                       size="sm"
                       onClick={() =>
                         setPreviewAttachment({
-                          label: "Public documentation",
+                          label: "Awarding photo",
                           url: achievement.documentationUrl!,
                         })
                       }
                     >
-                      <IconPhoto /> View documentation
+                      <IconPhoto /> View awarding photo
                     </Button>
                   ) : null}
                   {!hasAttachments ? (
@@ -463,6 +476,22 @@ export function AchievementDetailDrawer<T extends StudentAchievementTableItem>({
               }}
             >
               <IconTrash /> Delete
+            </Button>
+          ) : null}
+          {mode === "admin" && onUpdatePhoto ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!achievement) return;
+                onOpenChange(false);
+                onUpdatePhoto(achievement);
+              }}
+              disabled={mutationPending}
+            >
+              <IconPhoto />{" "}
+              {achievement?.documentationUrl
+                ? "Change awarding photo"
+                : "Add awarding photo"}
             </Button>
           ) : null}
           {mode === "admin" && isPending && onEdit ? (
