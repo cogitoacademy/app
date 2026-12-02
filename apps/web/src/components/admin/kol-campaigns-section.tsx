@@ -5,6 +5,9 @@ import Loader from "@/components/loader";
 import { createPortal } from "react-dom";
 import {
   IconAlertTriangle,
+  IconArchive,
+  IconCalendarUp,
+  IconDots,
   IconPlayerPause,
   IconPlayerPlay,
   IconRefresh,
@@ -22,6 +25,12 @@ import {
 } from "@cogito-app/ui/components/selia/field";
 import { Heading } from "@cogito-app/ui/components/selia/heading";
 import { Input } from "@cogito-app/ui/components/selia/input";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+} from "@cogito-app/ui/components/selia/menu";
 import {
   Select,
   SelectTrigger,
@@ -79,6 +88,36 @@ const wibTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
 });
 
+function toWibDateTimeInput(value: Date | string) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  })
+    .format(new Date(value))
+    .replace(" ", "T");
+}
+
+function campaignStatus(
+  campaign: {
+    activationAt: Date | string;
+    expiresAt: Date | string;
+    pausedAt: Date | string | null;
+    retiredAt: Date | string | null;
+  },
+  now: Date,
+) {
+  if (campaign.retiredAt)
+    return { label: "Retired", variant: "secondary" as const };
+  if (now >= new Date(campaign.expiresAt))
+    return { label: "Expired", variant: "danger" as const };
+  if (campaign.pausedAt)
+    return { label: "Paused", variant: "warning" as const };
+  if (now < new Date(campaign.activationAt))
+    return { label: "Scheduled", variant: "info" as const };
+  return { label: "Active", variant: "success" as const };
+}
+
 export function KolCampaignsSection({
   actionsContainer,
   enabled = true,
@@ -126,6 +165,61 @@ export function KolCampaignsSection({
       onError: (error) => setPauseError(error.message),
     }),
   );
+  const [extendTarget, setExtendTarget] = useState<{
+    id: string;
+    name: string;
+    expiresAt: Date | string;
+  } | null>(null);
+  const [extendExpiry, setExtendExpiry] = useState("");
+  const [extendReason, setExtendReason] = useState("");
+  const [extendError, setExtendError] = useState<string | null>(null);
+  const extendMutation = useMutation(
+    orpc.adminReferral.extendKolCampaign.mutationOptions({
+      retry: false,
+      onSuccess: () => {
+        setExtendTarget(null);
+        setExtendExpiry("");
+        setExtendReason("");
+        setExtendError(null);
+        toastManager.add({
+          title: "Campaign expiry extended",
+          description:
+            "New signups can use the code until the new expiry. Saved terms and existing referral choices are unchanged.",
+          type: "success",
+        });
+        void queryClient.invalidateQueries({
+          queryKey: orpc.adminReferral.listKolCampaigns.key(),
+        });
+      },
+      onError: (error) => setExtendError(error.message),
+    }),
+  );
+  const [retireTarget, setRetireTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [retireReason, setRetireReason] = useState("");
+  const [retireError, setRetireError] = useState<string | null>(null);
+  const retireMutation = useMutation(
+    orpc.adminReferral.retireKolCampaign.mutationOptions({
+      retry: false,
+      onSuccess: () => {
+        setRetireTarget(null);
+        setRetireReason("");
+        setRetireError(null);
+        toastManager.add({
+          title: "Campaign retired",
+          description:
+            "New signups are stopped. Attribution, commissions and saved referral choices are preserved, and the code stays reserved.",
+          type: "success",
+        });
+        void queryClient.invalidateQueries({
+          queryKey: orpc.adminReferral.listKolCampaigns.key(),
+        });
+      },
+      onError: (error) => setRetireError(error.message),
+    }),
+  );
   const create = useMutation(
     orpc.adminReferral.createKolCampaign.mutationOptions({
       retry: false,
@@ -139,6 +233,8 @@ export function KolCampaignsSection({
       },
     }),
   );
+
+  const now = new Date();
 
   return (
     <section
@@ -178,9 +274,11 @@ export function KolCampaignsSection({
           Campaigns
         </Heading>
         <Text className="max-w-2xl text-sm text-muted">
-          Create referral codes for internal partnerships or KOLs. Saved
-          campaign terms cannot be edited. Student friend codes are separate and
-          available to verified students on their My referrals page.
+          Create referral codes for internal partnerships or KOLs. Commission,
+          attribution, code and welcome Marks stay locked after creation. Extend
+          an expiry without changing those terms, or retire a campaign to stop
+          new signups while keeping history. Student friend codes are separate
+          and available to verified students on their My referrals page.
         </Text>
       </div>
       <div className="mt-5 space-y-5">
@@ -423,6 +521,7 @@ export function KolCampaignsSection({
                 {query.data.map((campaign) => {
                   const activationAt = new Date(campaign.activationAt);
                   const expiresAt = new Date(campaign.expiresAt);
+                  const status = campaignStatus(campaign, now);
                   return (
                     <TableRow key={campaign.id}>
                       <TableCell className="font-medium">
@@ -480,34 +579,75 @@ export function KolCampaignsSection({
                         </Text>
                       </TableCell>
                       <TableCell>
-                        {campaign.pausedAt ? (
-                          <Badge variant="warning">Paused</Badge>
-                        ) : (
-                          <Badge variant="success">Active</Badge>
-                        )}
+                        <Badge variant={status.variant}>{status.label}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Button
-                          type="button"
-                          variant="plain"
-                          size="sm"
-                          onClick={() => {
-                            setPauseTarget({
-                              id: campaign.id,
-                              name: campaign.name,
-                              paused: Boolean(campaign.pausedAt),
-                            });
-                            setPauseReason("");
-                            setPauseError(null);
-                          }}
-                        >
-                          {campaign.pausedAt ? (
-                            <IconPlayerPlay />
-                          ) : (
-                            <IconPlayerPause />
-                          )}
-                          {campaign.pausedAt ? "Resume" : "Pause"}
-                        </Button>
+                        {campaign.retiredAt ? (
+                          <Text className="text-sm text-muted">—</Text>
+                        ) : (
+                          <Menu>
+                            <MenuTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="plain"
+                                  size="icon"
+                                  aria-label={`Campaign actions for ${campaign.name}`}
+                                />
+                              }
+                            >
+                              <IconDots aria-hidden />
+                            </MenuTrigger>
+                            <MenuPopup align="end">
+                              <MenuItem
+                                onClick={() => {
+                                  setExtendTarget({
+                                    id: campaign.id,
+                                    name: campaign.name,
+                                    expiresAt: campaign.expiresAt,
+                                  });
+                                  setExtendExpiry(
+                                    toWibDateTimeInput(campaign.expiresAt),
+                                  );
+                                  setExtendReason("");
+                                  setExtendError(null);
+                                }}
+                              >
+                                <IconCalendarUp aria-hidden /> Extend expiry
+                              </MenuItem>
+                              <MenuItem
+                                onClick={() => {
+                                  setPauseTarget({
+                                    id: campaign.id,
+                                    name: campaign.name,
+                                    paused: Boolean(campaign.pausedAt),
+                                  });
+                                  setPauseReason("");
+                                  setPauseError(null);
+                                }}
+                              >
+                                {campaign.pausedAt ? (
+                                  <IconPlayerPlay aria-hidden />
+                                ) : (
+                                  <IconPlayerPause aria-hidden />
+                                )}
+                                {campaign.pausedAt ? "Resume" : "Pause"}
+                              </MenuItem>
+                              <MenuItem
+                                onClick={() => {
+                                  setRetireTarget({
+                                    id: campaign.id,
+                                    name: campaign.name,
+                                  });
+                                  setRetireReason("");
+                                  setRetireError(null);
+                                }}
+                              >
+                                <IconArchive aria-hidden /> Retire campaign
+                              </MenuItem>
+                            </MenuPopup>
+                          </Menu>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -565,6 +705,138 @@ export function KolCampaignsSection({
         {pauseError ? (
           <Text className="mt-2 text-sm text-danger-foreground" role="alert">
             {pauseError}
+          </Text>
+        ) : null}
+      </ConfirmationDialog>
+      <ConfirmationDialog
+        open={extendTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && extendMutation.isPending) return;
+          if (!nextOpen) {
+            setExtendTarget(null);
+            setExtendExpiry("");
+            setExtendReason("");
+            setExtendError(null);
+          }
+        }}
+        title={`Extend ${extendTarget?.name ?? "campaign"}?`}
+        description="Only the campaign expiry changes. Commission, attribution, code and welcome Marks stay locked, and existing referral choices keep their saved terms."
+        confirmLabel="Extend expiry"
+        pending={extendMutation.isPending}
+        confirmDisabled={!extendExpiry || extendReason.trim().length < 3}
+        onConfirm={() => {
+          if (!extendTarget) return;
+          setExtendError(null);
+          const nextExpiry = new Date(`${extendExpiry}:00+07:00`);
+          if (Number.isNaN(nextExpiry.getTime())) {
+            setExtendError("Choose a valid expiry date and time.");
+            return;
+          }
+          if (nextExpiry <= new Date(extendTarget.expiresAt)) {
+            setExtendError("Choose a date later than the current expiry.");
+            return;
+          }
+          if (nextExpiry <= now) {
+            setExtendError("Choose a future date and time.");
+            return;
+          }
+          extendMutation.mutate({
+            id: extendTarget.id,
+            expiresAt: nextExpiry,
+            reason: extendReason.trim(),
+          });
+        }}
+      >
+        <div className="space-y-4">
+          <Field>
+            <FieldLabel htmlFor="kol-extend-expiry">
+              New expiry (WIB)
+            </FieldLabel>
+            <CrossBrowserDateTimeInput
+              id="kol-extend-expiry"
+              value={extendExpiry}
+              onChange={setExtendExpiry}
+              min={
+                extendTarget
+                  ? toWibDateTimeInput(
+                      new Date(
+                        Math.max(
+                          new Date(extendTarget.expiresAt).getTime(),
+                          now.getTime(),
+                        ),
+                      ),
+                    )
+                  : undefined
+              }
+              disabled={extendMutation.isPending}
+              timeAriaLabel="New expiry time"
+            />
+            {extendTarget ? (
+              <FieldDescription>
+                Currently {wibDate.format(new Date(extendTarget.expiresAt))},{" "}
+                {wibTime.format(new Date(extendTarget.expiresAt))} WIB. The new
+                expiry must be later.
+              </FieldDescription>
+            ) : null}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kol-extend-reason">Reason</FieldLabel>
+            <Textarea
+              id="kol-extend-reason"
+              value={extendReason}
+              minLength={3}
+              maxLength={600}
+              required
+              disabled={extendMutation.isPending}
+              onChange={(event) => setExtendReason(event.target.value)}
+            />
+          </Field>
+          {extendError ? (
+            <Text className="text-sm text-danger-foreground" role="alert">
+              {extendError}
+            </Text>
+          ) : null}
+        </div>
+      </ConfirmationDialog>
+      <ConfirmationDialog
+        open={retireTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && retireMutation.isPending) return;
+          if (!nextOpen) {
+            setRetireTarget(null);
+            setRetireReason("");
+            setRetireError(null);
+          }
+        }}
+        title={`Retire ${retireTarget?.name ?? "campaign"}?`}
+        description="New signups stop immediately. Attribution, commissions and saved referral choices remain, but the code stays reserved and cannot be reused by a new campaign."
+        confirmLabel="Retire campaign"
+        confirmVariant="danger"
+        pending={retireMutation.isPending}
+        confirmDisabled={retireReason.trim().length < 3}
+        onConfirm={() => {
+          if (!retireTarget) return;
+          retireMutation.mutate({
+            id: retireTarget.id,
+            reason: retireReason.trim(),
+          });
+        }}
+      >
+        <Field>
+          <FieldLabel htmlFor="kol-retire-reason">Reason</FieldLabel>
+          <Textarea
+            id="kol-retire-reason"
+            value={retireReason}
+            minLength={3}
+            maxLength={600}
+            required
+            disabled={retireMutation.isPending}
+            onChange={(event) => setRetireReason(event.target.value)}
+          />
+        </Field>
+        {retireError ? (
+          <Text className="mt-2 text-sm text-danger-foreground" role="alert">
+            {retireError}
           </Text>
         ) : null}
       </ConfirmationDialog>

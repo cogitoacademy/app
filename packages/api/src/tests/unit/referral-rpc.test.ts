@@ -65,6 +65,20 @@ const adminCases = [
     input: { id, paused: true, reason: "Pause campaign" },
     actor: true,
   },
+  {
+    method: "extendKolCampaign",
+    input: {
+      id,
+      expiresAt: "2030-12-01T00:00:00Z",
+      reason: "Extend campaign",
+    },
+    actor: true,
+  },
+  {
+    method: "retireKolCampaign",
+    input: { id, reason: "Retire campaign" },
+    actor: true,
+  },
   { method: "listKolCampaigns", input: undefined, actor: false },
   { method: "listKolCommissions", input: { limit: 50 }, actor: false },
 ] as const;

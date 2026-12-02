@@ -343,3 +343,146 @@ test("internal campaign saves optional recipient details with zero commission", 
     bankAccountNumber: "0012345678",
   });
 });
+
+const lifecycleCampaigns = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Rafsi Albar - December 2026",
+    code: "RAFSI2026",
+    welcomeMarks: 15,
+    campaignType: "kol",
+    partnerName: "Rafsi Albar",
+    bankName: "BCA",
+    bankAccountNumber: "0012345678",
+    bankAccountHolderName: "Rafsi Albar",
+    notes: "KOL campaign for the December cohort.",
+    activationAt: "2026-11-01T00:00:00.000Z",
+    expiresAt: "2026-12-31T17:00:00.000Z",
+    pausedAt: null,
+    retiredAt: null,
+    attributionWindowDays: 90,
+    flatAmountIdr: 50000,
+    percentBps: 500,
+    createdAt: "2026-11-01T00:00:00.000Z",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    name: "Rafsi Albar - November 2026",
+    code: "RAFSINOV",
+    welcomeMarks: 15,
+    campaignType: "kol",
+    partnerName: "Rafsi Albar",
+    bankName: "BCA",
+    bankAccountNumber: "0012345678",
+    bankAccountHolderName: "Rafsi Albar",
+    notes: "Ended on 1 December 2026.",
+    activationAt: "2026-10-01T00:00:00.000Z",
+    expiresAt: "2026-11-30T17:00:00.000Z",
+    pausedAt: null,
+    retiredAt: null,
+    attributionWindowDays: 90,
+    flatAmountIdr: 50000,
+    percentBps: 500,
+    createdAt: "2026-10-01T00:00:00.000Z",
+  },
+  {
+    id: "33333333-3333-4333-8333-333333333333",
+    name: "School Open Day",
+    code: "SCHOOLDEC",
+    welcomeMarks: 0,
+    campaignType: "internal",
+    partnerName: "UGM",
+    bankName: null,
+    bankAccountNumber: null,
+    bankAccountHolderName: null,
+    notes: null,
+    activationAt: "2026-11-01T00:00:00.000Z",
+    expiresAt: "2026-12-15T17:00:00.000Z",
+    pausedAt: "2026-11-20T00:00:00.000Z",
+    retiredAt: null,
+    attributionWindowDays: 30,
+    flatAmountIdr: 0,
+    percentBps: 0,
+    createdAt: "2026-11-01T00:00:00.000Z",
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444444",
+    name: "UGM Competition - October 2026",
+    code: "UGMOCT",
+    welcomeMarks: 0,
+    campaignType: "internal",
+    partnerName: "UGM",
+    bankName: null,
+    bankAccountNumber: null,
+    bankAccountHolderName: null,
+    notes: null,
+    activationAt: "2026-10-01T00:00:00.000Z",
+    expiresAt: "2026-10-31T17:00:00.000Z",
+    pausedAt: null,
+    retiredAt: "2026-11-05T00:00:00.000Z",
+    attributionWindowDays: 30,
+    flatAmountIdr: 0,
+    percentBps: 0,
+    createdAt: "2026-10-01T00:00:00.000Z",
+  },
+];
+
+test("captures campaign statuses, lifecycle actions and dialogs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2300, height: 1300 });
+  await mock(page);
+  await page.route("**/rpc/adminReferral/listKolCampaigns**", (route) =>
+    route.fulfill({ json: { json: lifecycleCampaigns, meta: [] } }),
+  );
+  await page.goto("/admin-referrals");
+  await page.getByRole("tab", { name: "Campaigns", exact: true }).click();
+  await expect(
+    page.getByRole("table", { name: "Saved campaigns" }),
+  ).toBeVisible();
+  await page.waitForTimeout(200);
+  await page.screenshot({
+    path: test.info().outputPath("01-campaign-statuses.png"),
+    fullPage: true,
+  });
+
+  await page
+    .getByRole("button", {
+      name: "Campaign actions for Rafsi Albar - December 2026",
+    })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Extend expiry" }),
+  ).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: test.info().outputPath("02-campaign-actions.png"),
+    fullPage: true,
+  });
+
+  await page.getByRole("menuitem", { name: "Extend expiry" }).click();
+  const extendDialog = page
+    .getByRole("dialog")
+    .filter({ hasText: "New expiry (WIB)" });
+  await expect(extendDialog).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: test.info().outputPath("03-extend-expiry-dialog.png"),
+  });
+  await extendDialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page
+    .getByRole("button", {
+      name: "Campaign actions for Rafsi Albar - November 2026",
+    })
+    .click();
+  await page.getByRole("menuitem", { name: "Retire campaign" }).click();
+  const retireDialog = page
+    .getByRole("dialog")
+    .filter({ hasText: "New signups stop immediately" });
+  await expect(retireDialog).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: test.info().outputPath("04-retire-dialog.png"),
+  });
+});

@@ -4023,7 +4023,7 @@ Invitation signup: `/login?redirect=/invite?token=...` preserves the tutor invit
 
 Admin Referrals now supports internal/partnership and KOL campaign categories, optional free-text partner identity, bank/account/holder and notes. The form remains an inline Selia section. Campaign rows show recipient information; Activity can search partners; commission details show the recipient for external transfers; monthly CSV includes the identity fields for analysis. Internal campaigns can use zero commission. Code kind and signup attribution still use the existing campaign (`kol`) path; student-owned friend codes are separate.
 
-Schema prerequisite: migration `0093_referral_campaign_partner.sql`, generated on this branch after the terms/Office migrations. Existing campaigns default to KOL with null optional metadata. Saved fields remain read-only. Migration and 23 referral/KOL PostgreSQL integration tests passed against verified loopback `127.0.0.1:6769/cogito-test`; development/production databases were not changed. Drizzle generation succeeds on this branch.
+Schema prerequisite: migration `0093_referral_campaign_partner.sql`, generated on this branch after the terms/Office migrations. Existing campaigns default to KOL with null optional metadata. Saved commission and identity fields remain read-only; campaign expiry can be extended as described above. Migration and 23 referral/KOL PostgreSQL integration tests passed against verified loopback `127.0.0.1:6769/cogito-test`; development/production databases were not changed. Drizzle generation succeeds on this branch.
 
 ### Office environment provisioning
 
@@ -4036,6 +4036,14 @@ Office contract corrections (13 November 2026): KOL responses (including receipt
 ## Campaign signup Marks (14 November 2026)
 
 Campaign code signup rewards are stored per campaign as `welcomeMarks` (0–100,000), displayed in the admin creation form/list and snapshotted into `referral_choice`. Global Welcome Marks now governs friend codes only. Migration 0094 backfills existing campaigns from the currently effective referral setting (fallback 15); historical choices/ledger entries are unchanged.
+
+## Referral campaign expiry extension and retirement (1 December 2026)
+
+Admin Referrals Campaigns now has a row action menu with **Extend expiry**, **Pause/Resume** and **Retire campaign**. Existing campaign financial terms remain immutable: extension moves only `expiresAt` forward, requires a future date later than the current expiry, and requires a reason. Code, welcome Marks, commission, attribution window and existing `referral_choice` snapshots are unchanged. The change is audited as `kol_referral_campaign_extended`.
+
+Retirement sets `retiredAt`, stops new signups immediately and preserves choices, attribution and commission history. It is audited as `kol_referral_campaign_retired` and is idempotent. A retired campaign's code stays reserved by the global unique code constraint, so it cannot be reused by a new campaign; extend the existing campaign to keep a code live. Retired rows remain visible with a **Retired** badge and no actions. Campaign status now distinguishes Active, Scheduled, Paused, Expired and Retired.
+
+New admin-only procedures are `adminReferral.extendKolCampaign` (`/rpc/adminReferral/extendKolCampaign`) and `adminReferral.retireKolCampaign` (`/rpc/adminReferral/retireKolCampaign`). Both take `{ id, reason }` plus `expiresAt` for extension. No schema migration or environment change is required. This is a lifecycle control, not an edit of saved commission terms. Screenshots: `docs/pr-assets/referral-campaign-lifecycle/`.
 
 ### Transactional email branding (15 November 2026)
 

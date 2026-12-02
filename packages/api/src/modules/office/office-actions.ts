@@ -142,7 +142,7 @@ export async function executeOfficeAction(
         result = officeKolResultSchema.parse(row);
       } else if (action === "referrals.retireKolCampaign") {
         const input = officeActionSchemas[action].parse(body.input);
-        const row = await referral.retireKolCampaign(input.code);
+        const row = await referral.retireKolCampaignByCode(input.code);
         id = row.id;
         result = officeKolResultSchema.parse({
           ...row,

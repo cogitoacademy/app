@@ -76,6 +76,17 @@ export const setKolCampaignPausedInput = z.object({
   reason: z.string().trim().min(3).max(600),
 });
 
+export const extendKolCampaignInput = z.object({
+  id: z.string().uuid(),
+  expiresAt: z.coerce.date(),
+  reason: z.string().trim().min(3).max(600),
+});
+
+export const retireKolCampaignInput = z.object({
+  id: z.string().uuid(),
+  reason: z.string().trim().min(3).max(600),
+});
+
 export type SaveGoogleChoiceInput = typeof saveGoogleChoiceInput._output;
 export type UpdateReferralSettingsInput =
   typeof updateReferralSettingsInput._output;
@@ -83,6 +94,8 @@ export type CreateKolCampaignInput = typeof createKolCampaignInput._output;
 export type ListKolCommissionsInput = typeof listKolCommissionsInput._output;
 export type SetKolCampaignPausedInput =
   typeof setKolCampaignPausedInput._output;
+export type ExtendKolCampaignInput = typeof extendKolCampaignInput._output;
+export type RetireKolCampaignInput = typeof retireKolCampaignInput._output;
 
 const settlementBase = {
   decisionId: z.string().uuid(),

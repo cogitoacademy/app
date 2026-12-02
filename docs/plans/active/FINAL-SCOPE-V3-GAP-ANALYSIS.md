@@ -72,6 +72,7 @@ The biggest product gaps are:
 | M04 | Individual cohort sessions on website Activities       | **Done.** Upcoming cohort sessions list with parent badge and app handoff.                                                       |
 | M05 | Admin referral settings UI                             | **Done.** Edit dialog with welcome Marks, friend reward, semester cap, reason, and version check.                                |
 | M06 | KOL campaign pause                                     | **Done.** Pause/resume action stores `pausedAt`; new signups stop, existing choices keep their window.                           |
+| M09 | KOL campaign expiry extension and retirement           | **Done.** Extend only the expiry or retire with a reason; terms/history stay locked and the code stays reserved.                 |
 | M07 | Manual bank-transfer top-up credited by admin          | **Out of scope by decision.** All student top-ups go through Midtrans. Tutor and KOL payouts remain separate recorded transfers. |
 | M08 | Legal name/NIK required at profile completion          | **Kept as-is by decision.** Tax fields stay optional until payout preparation.                                                   |
 

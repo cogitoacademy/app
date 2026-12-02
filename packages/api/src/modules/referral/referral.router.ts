@@ -13,7 +13,9 @@ import {
   recordKolTransferInput,
   adjustKolCommissionInput,
   createKolCampaignInput,
+  extendKolCampaignInput,
   listKolCommissionsInput,
+  retireKolCampaignInput,
   saveGoogleChoiceInput,
   setKolCampaignPausedInput,
   updateReferralSettingsInput,
@@ -140,6 +142,26 @@ export function createReferralRouter(handler: ReferralHandler) {
         })
         .input(setKolCampaignPausedInput)
         .handler(handler.setKolCampaignPaused),
+
+      extendKolCampaign: adminProcedure
+        .route({
+          method: "POST",
+          path: "/admin/referral/kol-campaigns/extend",
+          tags: ["Admin", "Referral"],
+          summary: "Extend a KOL campaign expiry without changing its terms",
+        })
+        .input(extendKolCampaignInput)
+        .handler(handler.extendKolCampaign),
+
+      retireKolCampaign: adminProcedure
+        .route({
+          method: "POST",
+          path: "/admin/referral/kol-campaigns/retire",
+          tags: ["Admin", "Referral"],
+          summary: "Retire a KOL campaign while preserving attribution history",
+        })
+        .input(retireKolCampaignInput)
+        .handler(handler.retireKolCampaign),
 
       listKolCommissions: adminProcedure
         .route({

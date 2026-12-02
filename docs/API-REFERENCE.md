@@ -401,11 +401,21 @@ reason }`; creates an audited settings revision.
 flatAmountIdr, percentBps, campaignType?, partnerName?, bankName?, bankAccountNumber?, bankAccountHolderName?, notes? }`. Expiry must follow activation, codes are
   globally unique. `welcomeMarks` is a required integer from 0 to 100,000 credited to the code user at signup. KOL campaigns require a positive commission component; internal campaigns may have zero commission.
 - `POST /rpc/adminReferral/listKolCampaigns` — admin, no input; returns
-  campaign dates, code, attribution window, saved terms, and `pausedAt`.
+  campaign dates, code, attribution window, saved terms, `pausedAt` and
+  `retiredAt`.
 - `POST /rpc/adminReferral/setKolCampaignPaused` — admin; input
   `{ id, paused, reason }`. Pausing stores `pausedAt` and stops new sign-ups
   only; existing referral choices keep their attribution window. Resuming
   clears `pausedAt`. The action is audited and idempotent.
+- `POST /rpc/adminReferral/extendKolCampaign` — admin; input
+  `{ id, expiresAt, reason }`. Extends only the campaign expiry. The new expiry
+  must be later than the current expiry and in the future. Commission,
+  attribution, code, welcome Marks and existing referral-choice snapshots are
+  unchanged. The action is audited and rejects retired campaigns.
+- `POST /rpc/adminReferral/retireKolCampaign` — admin; input `{ id, reason }`.
+  Sets `retiredAt`, stops new sign-ups and preserves choices, attribution and
+  commission history. Idempotent; retired campaigns cannot be extended or
+  paused/resumed. The code remains reserved by the global unique constraint.
 
 `POST /rpc/adminReferral/listKolCommissions` — admin; input
 `{ limit?: 1..100 (default 50), cursor?: string }`; returns
@@ -2982,6 +2992,14 @@ Office server-to-server contract: GET /office/snapshot now includes referenceDat
 ## Campaign signup Marks (14 November 2026)
 
 `POST /rpc/adminReferral/createKolCampaign` requires `welcomeMarks`: integer 0–100,000, alongside the existing campaign fields, in the `{ "json": <input> }` envelope. Creation and `/rpc/adminReferral/listKolCampaigns` return `welcomeMarks`. Office `referrals.createKolCampaign` uses the same required input. Saved campaign reward terms remain immutable; 0 disables the signup credit for that campaign.
+
+### Campaign expiry extension and retirement (1 December 2026)
+
+`POST /rpc/adminReferral/extendKolCampaign` accepts `{ id, expiresAt, reason }` in the `{ "json": <input> }` envelope. `expiresAt` is coerced to a date and must be later than the campaign's current expiry and later than the server time. The service updates only `expiresAt`; it does not change `code`, `welcomeMarks`, `flatAmountIdr`, `percentBps`, `attributionWindowDays` or any saved `referral_choice` snapshot. The action requires a 3–600 character reason and writes `kol_referral_campaign_extended` audit evidence. Retired campaigns are rejected.
+
+`POST /rpc/adminReferral/retireKolCampaign` accepts `{ id, reason }`. It sets `retiredAt`, stops new signups through the existing campaign-active policy and preserves attribution, commissions and saved choices. Repeated retirement returns the existing row without another audit write. The action writes `kol_referral_campaign_retired` with the before/after `retiredAt` and reason. Retired campaigns cannot be extended or paused/resumed. The campaign code remains globally reserved; a new campaign cannot reuse it.
+
+`listKolCampaigns` continues to return retired rows with `retiredAt`, and the Campaigns table shows Active, Scheduled, Paused, Expired or Retired status. No migration is required.
 
 ### Transactional email branding (15 November 2026)
 
