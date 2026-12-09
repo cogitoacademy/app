@@ -1,6 +1,7 @@
 import { createContentAdminModule } from "./modules/content-admin";
 import type { ContentAdminService } from "./modules/content-admin/content-admin.service";
 import type { ContentAdminHandler } from "./modules/content-admin/content-admin.handler";
+import { auth as betterAuth, revokeAllSessionsForUser } from "@cogito-app/auth";
 import { createPrivateKbStorage } from "./lib/private-kb-storage";
 import { db } from "./lib/db";
 import { env } from "@cogito-app/env/server";
@@ -373,7 +374,20 @@ function createServices() {
   });
   const publicContent = createPublicContentModule({ db });
   const faq = createFaqModule({ db });
-  const auth = createAuthModule({ db, wallet: wallet.service });
+  const auth = createAuthModule({
+    db,
+    wallet: wallet.service,
+    audit: audit.service,
+    revokeSessions: revokeAllSessionsForUser,
+    verifyPassword: async ({ headers, password }) => {
+      try {
+        await betterAuth.api.verifyPassword({ body: { password }, headers });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
   const notification = createNotificationModule({ db, email: email.service });
   const academyClass = createAcademyClassModule({
     db,

@@ -42,6 +42,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { authClient } from "@/lib/auth-client";
 import { AccountIdentityCard } from "@/components/profile/account-identity-card";
+import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { InfoPreview } from "@/components/info-preview";
 import { getUserFacingError } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -492,6 +493,8 @@ export function ProfilePage({
             </CardFooter>
           </Card>
         </form>
+
+        <DeleteAccountCard email={user?.email ?? ""} />
       </div>
     </div>
   );

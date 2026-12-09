@@ -135,6 +135,30 @@ describe("createContext (N4 wiring)", () => {
     expect(ctx.services).toBeDefined();
   });
 
+  test("returns a null session when the session user row no longer exists", async () => {
+    const getSession = mock(async () => ({
+      user: {
+        id: "deleted-user",
+        email: "deleted@cogito.test",
+        name: "Deleted",
+        role: "student",
+        emailVerified: true,
+      },
+    }));
+    const findFirst = mock(async () => null);
+
+    const ctx = await createContext(
+      {
+        context: {
+          request: new Request("http://localhost/rpc/auth.me"),
+        },
+      } as any,
+      { getSession, conn: { query: { user: { findFirst } } } as any },
+    );
+
+    expect(ctx.session).toBeNull();
+  });
+
   test("uses the default auth session resolver when no override is provided", async () => {
     const originalGetSession = (auth.api as any).getSession;
     const getSession = mock(async () => null);

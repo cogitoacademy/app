@@ -1313,6 +1313,14 @@ routing behavior and does not add an RPC or persistence contract.
 - **Output:** `[{ id, name, image }]` — up to 10 students matching a name or email, excluding the requester
 - **Description:** Student-only debounced lookup used by the group-booking invite UI. Email is accepted as a server-side search key but is never included in the result; the UI shows only the student's name and photo.
 
+### `auth.deleteAccount`
+
+- **Auth:** Student (`studentProcedure`; tutors/admins get FORBIDDEN)
+- **Input:** `{ confirmEmail, password? }` — `confirmEmail` must match the account's stored email; `password` is required when a `credential` (email/password) account exists and is optional for Google-only accounts
+- **Output:** `{ deleted: true }`
+- **Errors:** `BAD_REQUEST` for a mismatched email, a missing required password, or an incorrect password; `CONFLICT` when the account has bookings, payments, ledger/Marks history, academy enrollments, a saved friend/KOL referral choice, outbound referral activity, referral rewards, referral-semester usage, or Knowledge Bank grants it created; `FORBIDDEN` for non-student accounts
+- **Description:** Permanently deletes a clean student account. The service locks the user row, re-checks the blocker set inside the transaction, removes the user's own unused friend referral code (a `restrict` FK), deletes the user row (auth, profile, wallet, notifications, and content rows cascade), and writes an `account_deleted` audit event. It then revokes every Better Auth session for the user from Redis and the database. The email becomes available for a new signup. Accounts with any financial, learning, or referral history must contact support; the generic error deliberately does not enumerate which records exist. Uploaded storage objects (for example, a profile photo) are not deleted by this flow yet.
+
 ---
 
 ## Contact (`contact.*`)

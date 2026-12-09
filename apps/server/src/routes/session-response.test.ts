@@ -27,6 +27,19 @@ test("Redis-cached pending user is refreshed without dropping auth cookies", asy
   expect(actual.headers.get("cache-control")).toBe("private, no-store");
 });
 
+test("a session whose user row is gone returns the anonymous shape", async () => {
+  const response = new Response(
+    JSON.stringify({
+      user: { id: "deleted", emailVerified: true },
+      session: { id: "session" },
+    }),
+    { headers: { "Content-Type": "application/json" } },
+  );
+  const actual = await refreshSessionResponse(response, async () => false);
+  expect(await actual.json()).toBeNull();
+  expect(actual.headers.get("cache-control")).toBe("private, no-store");
+});
+
 test("anonymous session is preserved", async () => {
   const response = new Response("null");
   expect(

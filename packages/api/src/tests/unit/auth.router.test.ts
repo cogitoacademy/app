@@ -1,7 +1,10 @@
 import { describe, test, expect, mock } from "bun:test";
 
 const { createAuthRouter } = await import("../../modules/auth/auth.router");
-import { updateProfileInput } from "../../modules/auth/auth.types";
+import {
+  deleteAccountInput,
+  updateProfileInput,
+} from "../../modules/auth/auth.types";
 import { createAuthHandler } from "../../modules/auth/auth.handler";
 import { USER_ROLE } from "../../shared/constants";
 import { ORPCError } from "@orpc/server";
@@ -15,6 +18,7 @@ describe("authRouter", () => {
     } as any);
     const authRouter = createAuthRouter(handler);
     expect(Object.keys(authRouter).toSorted()).toEqual([
+      "deleteAccount",
       "getProfile",
       "me",
       "searchStudents",
@@ -51,6 +55,25 @@ describe("authRouter", () => {
     test("updateProfileInput accepts empty object", () => {
       const result = updateProfileInput.safeParse({});
       expect(result.success).toBe(true);
+    });
+
+    test("deleteAccountInput accepts an email with an optional password", () => {
+      expect(
+        deleteAccountInput.safeParse({ confirmEmail: "student@cogito.test" })
+          .success,
+      ).toBe(true);
+      expect(
+        deleteAccountInput.safeParse({
+          confirmEmail: "student@cogito.test",
+          password: "Secret123!",
+        }).success,
+      ).toBe(true);
+    });
+
+    test("deleteAccountInput rejects an invalid email", () => {
+      expect(
+        deleteAccountInput.safeParse({ confirmEmail: "not-an-email" }).success,
+      ).toBe(false);
     });
   });
 });

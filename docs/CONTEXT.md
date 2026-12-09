@@ -3026,8 +3026,9 @@ All procedures are POST (oRPC convention). Auth via session cookies.
 
 ### Auth Module (protected)
 
-- `me`, `getProfile`, `updateProfile`, `searchStudents`
+- `me`, `getProfile`, `updateProfile`, `searchStudents`, `deleteAccount`
 - `searchStudents` accepts a name/email lookup but returns only `id`, `name`, and `image`.
+- `deleteAccount` is student-only self-service hard deletion for accounts with no bookings, payments, Marks/ledger history, academy enrollments, or referral activity. It requires the account email and, for email/password accounts, the current password. The service locks and re-checks the account inside one transaction, deletes the user's unused friend code, deletes the user row (cascading auth/profile/wallet/notification/content rows), audits `account_deleted`, and revokes every Better Auth session. Blocked accounts must contact support. The deleted email can be reused for a new signup. Uploaded storage objects are not removed yet.
 
 ### Admin Module (admin)
 
@@ -3174,6 +3175,7 @@ Internal-only modules with no RPC procedures: `audit`, `economy`, `email`, `meet
 - Admin bootstrap outside test mode uses `ADMIN_EMAILS` (default `itcogitoacademy01@gmail.com`) plus the fixed super-admin addresses (`cogitoacademy.id@gmail.com`, `itcogitoacademy01@gmail.com`) to promote matching existing or newly-created accounts case-insensitively; development, staging, and production are included. Existing admins are preserved and the normal admin role-management flow remains available for other addresses.
 - Password reset flow: Better Auth built-in endpoints (`/api/auth/request-password-reset`, `/api/auth/reset-password`). Email via existing EmailService (category `auth`), wired through `setAuthEmailSender()` from the composition root (`apps/server/src/index.ts`). Unknown emails get the same success response (no enumeration). `revokeSessionsOnPasswordReset: true` — all existing sessions die on reset. Reset token valid 1 hour.
 - Wallet created lazily via `WalletService.getOrCreate()` on first `auth.me` call.
+- Account deletion clears every Better Auth session for the deleted user from Redis and Postgres through `revokeAllSessionsForUser`. `createContext` also treats a session whose DB user row no longer exists as unauthenticated, so a degraded cache revoke cannot keep a deleted account usable. The Student Terms Clause 16(4) now describes self-service deletion and email reuse; this is a draft legal change that still needs owner/legal sign-off.
 - Cookies: session cookies use sameSite=strict (production) / lax (development), secure=true (production), httpOnly=true. The short-lived Better Auth OAuth state cookie is explicitly sameSite=lax so the signed state returns on the provider's top-level callback GET; it remains secure/httpOnly and is checked against the database verification record. Same-site subdomain requests work because `app.cogitoacademy.id` and `api.cogitoacademy.id` share the `cogitoacademy.id` site. Google login uses `prompt=consent` to make the provider permission screen visible for verification evidence; it requests identity scopes only and does not add the server-side Meet/Calendar scope to every user's login.
 - `CogitoUser` type exported with role field.
 - Web email sign-in and sign-up treat authentication as one awaited handoff: Better Auth must return success, the client reads a fresh session with `disableCookieCache`, and then TanStack Router navigates by a validated return path or the role/onboarding default. Tutor accounts without a profile, or with `draft`/`changes_requested` onboarding status, go to `/profile`; tutors in review, approved, published, or suspended states and admins go to `/dashboard`, as do students by default. The client suppresses Better Auth's overlapping session signal refresh during that handoff so the form does not remount into the global pending loader; the authenticated shell uses the same fresh session source for its parent route guard. A user whose fresh session has `emailVerified !== true` is sent to `/verify-email` after a new OTP request, including legacy accounts created before verification was introduced; the selected post-login destination is preserved for after verification. Existing users are not backfilled as verified. This is frontend-only and does not change auth endpoints or persistence.
@@ -3340,6 +3342,10 @@ The admin override queue, wallet/ledger view, override preview, room assignment 
 | N8  | withdraw doesn't release other participants' holds | P2       | **Fixed** |
 
 The following bugs from the production-readiness plan are **fixed** (see completed plan for details): B1 (double session validation), B2 (meeting rollback), B3 (refund correction), B4 (series deadline), N1 (release holds), N2 (send emails), N4 (series sessions), N5 (listLedger filters), N7 (randomUUID), N15 (holdAmount update), B6 (overlap check in tx). N9 (pagination) was also fixed by PR #28 — `listBookingsByState` in `admin-booking.repo.ts:94` now consumes the cursor (`gt(booking.id, cursor)`).
+
+### Account deletion storage follow-up
+
+`auth.deleteAccount` removes database rows and revokes sessions, but it does not delete uploaded storage objects (a profile photo or achievement evidence under the user's upload prefix). `StoragePort` still has no delete/list operation. This is a known limitation, not a claim of full erasure; add a storage delete/prefix cleanup before promising complete personal-data removal.
 
 ### Frontend error UX TODO
 

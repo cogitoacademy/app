@@ -1,6 +1,10 @@
 import { describe, test, expect, mock } from "bun:test";
 import { createAuthHandler } from "../../modules/auth/auth.handler";
-import { ProfileNotFoundError } from "../../modules/auth/auth.errors";
+import {
+  AccountDeletionBlockedError,
+  AccountDeletionUnsupportedRoleError,
+  ProfileNotFoundError,
+} from "../../modules/auth/auth.errors";
 import { createAuthService } from "../../modules/auth/auth.service";
 
 function makeDb() {
@@ -58,6 +62,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -78,6 +84,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -96,6 +104,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -108,6 +118,194 @@ describe("AuthHandler", () => {
       });
 
       expect(result.userId).toBe("u1");
+    });
+  });
+
+  describe("deleteAccount", () => {
+    const state = {
+      role: "student",
+      email: "u1@test.com",
+      hasPassword: true,
+    };
+    const context = {
+      session: { user: { id: "u1", email: "u1@test.com" } },
+      headers: new Headers(),
+    } as any;
+
+    test("rejects a mismatched confirmation email before deleting", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler(
+        { getAccountDeletionState, deleteAccount } as any,
+        { verifyPassword: mock(async () => true) },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "other@test.com" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("requires the current password for password accounts", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler(
+        { getAccountDeletionState, deleteAccount } as any,
+        { verifyPassword: mock(async () => true) },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("rejects an incorrect password", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const verifyPassword = mock(async () => false);
+      const handler = createAuthHandler(
+        { getAccountDeletionState, deleteAccount } as any,
+        { verifyPassword },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "wrong" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(verifyPassword).toHaveBeenCalledTimes(1);
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("deletes a Google account with only the email confirmation", async () => {
+      const getAccountDeletionState = mock(async () => ({
+        ...state,
+        hasPassword: false,
+      }));
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const verifyPassword = mock(async () => false);
+      const handler = createAuthHandler(
+        { getAccountDeletionState, deleteAccount } as any,
+        { verifyPassword },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com" },
+        } as any),
+      ).resolves.toEqual({ deleted: true });
+      expect(verifyPassword).not.toHaveBeenCalled();
+      expect(deleteAccount).toHaveBeenCalledWith("u1");
+    });
+
+    test("deletes a password account after a correct password", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const verifyPassword = mock(async () => true);
+      const handler = createAuthHandler(
+        { getAccountDeletionState, deleteAccount } as any,
+        { verifyPassword },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "correct" },
+        } as any),
+      ).resolves.toEqual({ deleted: true });
+      expect(verifyPassword).toHaveBeenCalledWith({
+        headers: context.headers,
+        password: "correct",
+      });
+      expect(deleteAccount).toHaveBeenCalledWith("u1");
+    });
+
+    test("treats a throwing password verifier as an incorrect password", async () => {
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler(
+        {
+          getAccountDeletionState: mock(async () => state),
+          deleteAccount,
+        } as any,
+        {
+          verifyPassword: mock(async () => {
+            throw new Error("auth unavailable");
+          }),
+        },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "correct" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("treats a missing password verifier as an incorrect password", async () => {
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler({
+        getAccountDeletionState: mock(async () => state),
+        deleteAccount,
+      } as any);
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "correct" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("maps a blocked account to CONFLICT", async () => {
+      const deleteAccount = mock(async () => {
+        throw new AccountDeletionBlockedError("u1");
+      });
+      const handler = createAuthHandler(
+        {
+          getAccountDeletionState: mock(async () => state),
+          deleteAccount,
+        } as any,
+        { verifyPassword: mock(async () => true) },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "correct" },
+        } as any),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    test("maps an unsupported role to FORBIDDEN", async () => {
+      const deleteAccount = mock(async () => {
+        throw new AccountDeletionUnsupportedRoleError("u1", "admin");
+      });
+      const handler = createAuthHandler(
+        {
+          getAccountDeletionState: mock(async () => state),
+          deleteAccount,
+        } as any,
+        { verifyPassword: mock(async () => true) },
+      );
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com", password: "correct" },
+        } as any),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 });
@@ -135,6 +333,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: walletPort as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.me("u1");
@@ -155,6 +355,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: walletPort as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.me("u1");
@@ -183,6 +385,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.getProfile("u1");
@@ -198,6 +402,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       try {
@@ -227,6 +433,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.updateProfile("u1", { phoneNumber: "999" });
@@ -249,6 +457,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.updateProfile("u1", { phoneNumber: "123" });
