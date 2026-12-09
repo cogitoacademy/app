@@ -26,8 +26,7 @@ function isHttpLink(value: string) {
 }
 
 const link = z
-  .string()
-  .trim()
+  .url("Enter a full web address starting with http:// or https://")
   .max(2000, "The link is too long")
   .refine(
     isHttpLink,

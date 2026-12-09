@@ -15,12 +15,12 @@ import {
 
 const COUNTED_ENROLLMENT_STATES = ["checkout_pending", "active"] as const;
 
-const ENROLLMENT_STATE_ORDER: Record<string, number> = {
-  active: 0,
-  checkout_pending: 1,
-  expired: 2,
-  cancelled: 3,
-};
+const ENROLLMENT_STATE_ORDER = [
+  "active",
+  "checkout_pending",
+  "expired",
+  "cancelled",
+] as const;
 
 function isCountedEnrollmentState(state: string) {
   return (COUNTED_ENROLLMENT_STATES as readonly string[]).includes(state);
@@ -131,8 +131,12 @@ export function createAdminClassRoster(deps: { db: DbType }) {
     const enrollments = enrollmentRows
       .toSorted((left, right) => {
         const stateOrder =
-          (ENROLLMENT_STATE_ORDER[left.state] ?? 99) -
-          (ENROLLMENT_STATE_ORDER[right.state] ?? 99);
+          ENROLLMENT_STATE_ORDER.indexOf(
+            left.state as (typeof ENROLLMENT_STATE_ORDER)[number],
+          ) -
+          ENROLLMENT_STATE_ORDER.indexOf(
+            right.state as (typeof ENROLLMENT_STATE_ORDER)[number],
+          );
         return stateOrder !== 0
           ? stateOrder
           : right.createdAt.getTime() - left.createdAt.getTime();
