@@ -70,6 +70,14 @@ const cases = [
     input: { classId: id },
   },
   {
+    method: "getAdminClassEnrollments",
+    service: "getAdminClassEnrollments",
+    role: "admin",
+    actor: false,
+    paid: false,
+    input: { classId: id },
+  },
+  {
     method: "previewAdminMinimumDecision",
     service: "previewAdminMinimumDecision",
     role: "admin",
@@ -186,6 +194,7 @@ function fixture(ctx: Context) {
     ...cases.map(({ service }) => service),
     "submitSessionReport",
     "listSessionReports",
+    "getAdminClassEnrollmentSummaries",
   ];
   const spies = new Map(
     names.map((name) => [
@@ -253,6 +262,26 @@ for (const entry of cases) {
       }
     });
 }
+
+test("enrollment summary route is admin-only and forwards no actor", async () => {
+  for (const role of [null, "tutor", "student"]) {
+    const { client, spies } = fixture(context(role));
+    // eslint-disable-next-line no-await-in-loop -- Every caller must fail before its independent service spy.
+    await expect(
+      client.getAdminClassEnrollmentSummaries(),
+    ).rejects.toMatchObject({ code: role ? "FORBIDDEN" : "UNAUTHORIZED" });
+    expect(
+      spies.get("getAdminClassEnrollmentSummaries"),
+    ).not.toHaveBeenCalled();
+  }
+  const { client, spies } = fixture(context("admin"));
+  await expect(client.getAdminClassEnrollmentSummaries()).rejects.toMatchObject(
+    { code: "CONFLICT" },
+  );
+  expect(
+    spies.get("getAdminClassEnrollmentSummaries")!.mock.calls,
+  ).toHaveLength(1);
+});
 
 test("private report routes forward trusted identity/role to ownership checks for all supported roles", async () => {
   for (const role of ["student", "tutor", "admin"]) {

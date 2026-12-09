@@ -306,6 +306,11 @@ export function AcademyClassPage() {
       input: { state: "postponed" },
     }),
   );
+  const enrollmentSummariesQuery = useQuery(
+    orpc.classes.getAdminClassEnrollmentSummaries.queryOptions({
+      input: undefined,
+    }),
+  );
   const competitionsQuery = useQuery(
     orpc.admin.listCompetitionCatalog.queryOptions({
       input: { includeArchived: false },
@@ -357,6 +362,9 @@ export function AcademyClassPage() {
               input: { state: "published" },
             }),
           }),
+          queryClient.invalidateQueries({
+            queryKey: orpc.classes.getAdminClassEnrollmentSummaries.key(),
+          }),
         ]);
         toastManager.add({
           title: "Class published",
@@ -374,6 +382,12 @@ export function AcademyClassPage() {
     }),
   );
   const classes = classesQuery.data ?? [];
+  const enrollmentSummaries = new Map(
+    (enrollmentSummariesQuery.data ?? []).map((summary) => [
+      summary.classId,
+      summary,
+    ]),
+  );
   const publishedClasses = mergeAcademyClassQueryResults(
     publishedClassesQuery.data ?? [],
     postponedClassesQuery.data ?? [],
@@ -615,6 +629,7 @@ export function AcademyClassPage() {
                   onlineSessions.length -
                   failedMeetings.length -
                   createdMeetings.length;
+                const enrollmentSummary = enrollmentSummaries.get(record.id);
                 return (
                   <Card
                     key={record.id}
@@ -700,6 +715,17 @@ export function AcademyClassPage() {
                             <Text className="text-muted">
                               {record.sessions.length} session
                               {record.sessions.length === 1 ? "" : "s"}
+                            </Text>
+                            <Text className="text-muted">
+                              {enrollmentSummary
+                                ? record.kind === "masterclass"
+                                  ? `${enrollmentSummary.activeStudents} enrolled · ${enrollmentSummary.seatsBooked} / ${enrollmentSummary.capacity} seats`
+                                  : `${enrollmentSummary.activeStudents} enrolled · ${enrollmentSummary.seatsBooked} seat bookings`
+                                : "Registrations unavailable"}
+                              {enrollmentSummary &&
+                              enrollmentSummary.pendingCheckouts > 0
+                                ? ` · ${enrollmentSummary.pendingCheckouts} pending`
+                                : ""}
                             </Text>
                           </div>
                         </div>

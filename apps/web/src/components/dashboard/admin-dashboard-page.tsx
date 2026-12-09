@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   IconAlertTriangle,
   IconClipboardCheck,
+  IconSchool,
   IconTrophy,
   IconWallet,
 } from "@tabler/icons-react";
@@ -39,6 +40,11 @@ export function AdminDashboardPage({ adminName }: { adminName: string }) {
   const achievementStats = useQuery(
     orpc.achievement.adminStats.queryOptions({ input: undefined }),
   );
+  const enrollmentSummaries = useQuery(
+    orpc.classes.getAdminClassEnrollmentSummaries.queryOptions({
+      input: undefined,
+    }),
+  );
   const urgentBookings = (bookingQueue.data?.items ?? []).filter(
     (item) =>
       item.escalated ||
@@ -57,6 +63,10 @@ export function AdminDashboardPage({ adminName }: { adminName: string }) {
   );
   const tutorCount = tutors.data?.length ?? 0;
   const achievementCount = achievementStats.data?.pending ?? 0;
+  const academyRegistrationCount = (enrollmentSummaries.data ?? []).reduce(
+    (total, summary) => total + summary.activeStudents,
+    0,
+  );
   const now = useNow(60_000);
   const [randomValue] = useState(() => Math.random());
   const greeting = createDashboardGreeting(
@@ -107,6 +117,18 @@ export function AdminDashboardPage({ adminName }: { adminName: string }) {
             tone: "info-subtle",
             to: "/admin-tutors",
             actionLabel: "Open tutor reviews",
+          },
+          {
+            key: "academy-registrations",
+            icon: <IconSchool />,
+            label: "Academy registrations",
+            value: enrollmentSummaries.isPending
+              ? "..."
+              : academyRegistrationCount,
+            detail: "Active cohort and masterclass enrollments",
+            tone: "success-subtle",
+            to: "/admin-classes",
+            actionLabel: "Open class studio",
           },
           {
             key: "achievement-review",

@@ -11,6 +11,7 @@ import { Text } from "@cogito-app/ui/components/selia/text";
 type DashboardInsightRoute =
   | "/achievements"
   | "/admin-achievements"
+  | "/admin-classes"
   | "/admin-operations"
   | "/admin-tutors"
   | "/admin-tutor-payouts"

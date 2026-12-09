@@ -389,9 +389,9 @@ function AnalyticsContent({
       <div className="grid gap-4 sm:grid-cols-3">
         <AnalyticsMetric
           icon={<IconChartBar />}
-          label="Bookings"
+          label="Private bookings"
           value={numberFormatter.format(data.summary.bookings)}
-          helper={periodDescription}
+          helper={`${periodDescription} · excludes cohort and masterclass registrations`}
           tone="primary-subtle"
         />
         <AnalyticsMetric

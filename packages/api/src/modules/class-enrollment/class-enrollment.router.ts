@@ -9,6 +9,9 @@ import {
   adminClassCancellationInput,
   confirmAdminClassCancellationInput,
   adminClassCancellationOutput,
+  adminClassEnrollmentsInput,
+  adminClassEnrollmentsOutput,
+  adminClassEnrollmentSummariesOutput,
   adminClassMinimumCheckInput,
   adminClassMinimumCheckOutput,
   adminClassMinimumDecisionInput,
@@ -114,6 +117,25 @@ export function createClassEnrollmentRouter(handler: ClassEnrollmentHandler) {
       .input(adminClassMinimumCheckInput)
       .output(adminClassMinimumCheckOutput)
       .handler(handler.getAdminMinimumCheck),
+    getAdminClassEnrollments: adminProcedure
+      .route({
+        method: "POST",
+        path: "/admin/classes/enrollments/list",
+        tags: ["Admin", "Classes", "Enrollment"],
+        summary: "List registrations, seats, and funded Marks for one class",
+      })
+      .input(adminClassEnrollmentsInput)
+      .output(adminClassEnrollmentsOutput)
+      .handler(handler.getAdminClassEnrollments),
+    getAdminClassEnrollmentSummaries: adminProcedure
+      .route({
+        method: "POST",
+        path: "/admin/classes/enrollments/summaries",
+        tags: ["Admin", "Classes", "Enrollment"],
+        summary: "Summarize registrations and booked seats for every class",
+      })
+      .output(adminClassEnrollmentSummariesOutput)
+      .handler(handler.getAdminClassEnrollmentSummaries),
     previewAdminMinimumDecision: adminProcedure
       .route({
         method: "POST",
