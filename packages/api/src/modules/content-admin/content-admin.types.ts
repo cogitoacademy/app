@@ -1,39 +1,80 @@
 import { z } from "zod";
-const prose = z.string().trim().max(20000).nullable();
-const optionalLabel = z.string().trim().max(500).nullable();
+
+const prose = z
+  .string()
+  .trim()
+  .max(20000, "Description is too long")
+  .nullable();
+const optionalLabel = z
+  .string()
+  .trim()
+  .max(500, "This text is too long")
+  .nullable();
 const instant = z.iso.datetime({ offset: true });
-const link = z
-  .url()
-  .max(2000)
-  .refine((value) => {
-    const u = new URL(value);
+
+function isHttpLink(value: string) {
+  try {
+    const url = new URL(value);
     return (
-      ["https:", "http:"].includes(u.protocol) && !u.username && !u.password
+      ["https:", "http:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
     );
-  }, "Use an HTTP(S) link without credentials")
+  } catch {
+    return false;
+  }
+}
+
+const link = z
+  .url("Enter a full web address starting with http:// or https://")
+  .max(2000, "The link is too long")
+  .refine(
+    isHttpLink,
+    "Enter a full web address starting with http:// or https://",
+  )
   .nullable();
 export const resourceFields = z
   .object({
-    title: z.string().trim().min(1).max(500),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Enter a title")
+      .max(500, "The title is too long"),
     description: prose,
-    category: z.string().trim().min(1).max(100),
-    fileId: z.string().min(1).max(200),
+    category: z
+      .string()
+      .trim()
+      .min(1, "Enter a resource category")
+      .max(100, "The category is too long"),
+    fileId: z
+      .string()
+      .min(1, "Upload a PDF before saving")
+      .max(200, "The file reference is too long"),
     isActive: z.boolean(),
     sortOrder: z.number().int().min(0).max(100000).default(0),
   })
   .strict();
 export const eventFields = z
   .object({
-    title: z.string().trim().min(1).max(500),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Enter a title")
+      .max(500, "The title is too long"),
     description: prose,
     location: optionalLabel,
     startDate: instant,
     endDate: instant,
     categoryIds: z
       .array(z.string().min(1).max(200))
-      .max(50)
-      .refine((v) => new Set(v).size === v.length, "Duplicate category"),
-    educationLevels: z.array(z.enum(["sd", "smp", "sma", "mahasiswa"])).max(4),
+      .max(50, "Choose up to 50 competition types")
+      .refine(
+        (v) => new Set(v).size === v.length,
+        "Choose each competition type only once",
+      ),
+    educationLevels: z
+      .array(z.enum(["sd", "smp", "sma", "mahasiswa"]))
+      .max(4, "Choose up to four education levels"),
     scale: z.enum(["international", "national"]).nullable(),
     organizer: optionalLabel,
     registrationDeadline: instant.nullable(),
@@ -44,7 +85,7 @@ export const eventFields = z
   })
   .strict()
   .refine((v) => Date.parse(v.endDate) >= Date.parse(v.startDate), {
-    message: "End must be at or after start",
+    message: "The end date must be on or after the start date",
     path: ["endDate"],
   });
 export const kindInput = z

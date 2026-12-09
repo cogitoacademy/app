@@ -358,6 +358,65 @@ export const adminClassMinimumDecisionOutput = z.object({
   quoteVersion: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
+export const adminClassEnrollmentsInput = z
+  .object({ classId: z.string().uuid() })
+  .strict();
+
+const adminEnrollmentStateSchema = z.enum([
+  "checkout_pending",
+  "active",
+  "expired",
+  "cancelled",
+]);
+
+export const adminClassEnrollmentRowOutput = z.object({
+  id: z.string().uuid(),
+  studentId: z.string(),
+  studentName: z.string(),
+  studentEmail: z.string(),
+  plan: enrollmentPlanSchema,
+  state: adminEnrollmentStateSchema,
+  sessionCount: z.number().int().positive(),
+  totalMarks: z.number().int().nonnegative(),
+  fundedMarks: z.number().int().nonnegative(),
+  spentMarks: z.number().int().nonnegative(),
+  sessionIds: z.array(z.string().uuid()),
+  createdAt: z.date(),
+  checkoutExpiresAt: z.date().nullable(),
+});
+
+export const adminClassEnrollmentsOutput = z.object({
+  classId: z.string().uuid(),
+  kind: z.enum(["cohort", "masterclass"]),
+  capacity: z.number().int().nonnegative(),
+  seatsBooked: z.number().int().nonnegative(),
+  activeStudents: z.number().int().nonnegative(),
+  pendingCheckouts: z.number().int().nonnegative(),
+  sessions: z.array(
+    z.object({
+      sessionId: z.string().uuid(),
+      sequenceNumber: z.number().int().positive(),
+      titleEn: z.string(),
+      startAt: z.date(),
+      capacity: z.number().int().nonnegative(),
+      bookedSeats: z.number().int().nonnegative(),
+      fundedSeats: z.number().int().nonnegative(),
+    }),
+  ),
+  enrollments: z.array(adminClassEnrollmentRowOutput),
+});
+
+export const adminClassEnrollmentSummariesOutput = z.array(
+  z.object({
+    classId: z.string().uuid(),
+    kind: z.enum(["cohort", "masterclass"]),
+    capacity: z.number().int().nonnegative(),
+    activeStudents: z.number().int().nonnegative(),
+    pendingCheckouts: z.number().int().nonnegative(),
+    seatsBooked: z.number().int().nonnegative(),
+  }),
+);
+
 export const submitClassSessionReportInput = z
   .object({
     classId: z.string().uuid(),

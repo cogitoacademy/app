@@ -1,4 +1,5 @@
 import { createAdminClassCancellation } from "./class-enrollment.admin-cancellation";
+import { createAdminClassRoster } from "./class-enrollment.admin-roster";
 import { createAdminClassSessionCancellation } from "./class-enrollment.admin-session-cancellation";
 import { createClassMinimumLifecycle } from "./class-enrollment.minimum";
 import { createClassSessionReportService } from "./class-enrollment.reports";
@@ -119,6 +120,7 @@ export function createClassEnrollmentService(deps: {
   const adminCancellation = createAdminClassCancellation(deps);
   const adminSessionCancellation = createAdminClassSessionCancellation(deps);
   const minimumLifecycle = createClassMinimumLifecycle(deps);
+  const adminRoster = createAdminClassRoster({ db: deps.db });
   const sessionReports = createClassSessionReportService(deps);
   const reportReminders = createClassReportReminderProcessor({
     db: deps.db,
@@ -1997,6 +1999,8 @@ export function createClassEnrollmentService(deps: {
     previewAdminSessionCancellation: adminSessionCancellation.preview,
     confirmAdminSessionCancellation: adminSessionCancellation.confirm,
     getAdminMinimumCheck: minimumLifecycle.getMinimumCheck,
+    getAdminClassEnrollments: adminRoster.getEnrollments,
+    getAdminClassEnrollmentSummaries: adminRoster.getSummaries,
     previewAdminMinimumDecision: minimumLifecycle.preview,
     confirmAdminMinimumDecision: minimumLifecycle.confirm,
     getMyClassEnrollments,

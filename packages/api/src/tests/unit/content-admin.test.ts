@@ -149,6 +149,7 @@ describe("content admin boundaries", () => {
       { startDate: "2026-02-30T00:00:00Z" },
       { startDate: "2026-10-24T10:00:00" },
       { endDate: "2026-10-01T00:00:00Z" },
+      { registrationLink: "not a url" },
       { registrationLink: "javascript:alert(1)" },
       { socialMediaLink: "https://user:pass@example.test" },
       { categoryIds: ["one", "one"] },

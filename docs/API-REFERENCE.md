@@ -1591,6 +1591,14 @@ used to retrieve production OTPs.
 - **Output:** Published class catalog fields, current published cohort/masterclass rates, competition and parent names, ordered sessions, schedule/mode/curriculum, session lifecycle state, and tutor display name. The DTO excludes tutor IDs/account data, IDR tutor fees/payout/tax data, meeting/room details, audit/version fields, and student roster data.
 - **Rules:** The list filters to `published`; detail returns not found for missing or unpublished classes. Enrollment data is never included in this public read contract.
 
+### `classes.getAdminClassEnrollments`, `classes.getAdminClassEnrollmentSummaries`
+
+- **RPC paths:** `/rpc/classes/getAdminClassEnrollments`, `/rpc/classes/getAdminClassEnrollmentSummaries`
+- **Auth:** Admin
+- **Inputs:** `getAdminClassEnrollments` requires `{ classId }`; `getAdminClassEnrollmentSummaries` takes no input.
+- **Output:** `getAdminClassEnrollments` returns the class kind, aggregate capacity and `seatsBooked`, distinct `activeStudents` and `pendingCheckouts`, per-session `bookedSeats`/`fundedSeats`, and one row per enrollment with student name/email, plan, state, session count, total/funded/spent Marks, held session IDs, registration time, and nullable checkout expiry. `getAdminClassEnrollmentSummaries` returns the same aggregate counts plus `capacity` for every class.
+- **Counting rules:** Held seats are allocations in `checkout_reserved`, `unfunded_reserved`, or `funded` for `active` or `checkout_pending` enrollments; released allocations and expired/cancelled enrollments do not count toward seats. Active and pending student counts come from enrollment state, so a student whose seat was released remains visible as an active registration. Expired and cancelled enrollments stay in the roster for support history. This is an admin-only read model; it adds no student-facing field or mutation.
+
 ### `classes.getMyEnrollments`, `classes.createEnrollment`
 
 - **RPC paths:** `/rpc/classes/getMyEnrollments`, `/rpc/classes/createEnrollment`

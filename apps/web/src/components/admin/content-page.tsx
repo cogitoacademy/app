@@ -29,7 +29,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@cogito-app/ui/components/selia/card";
-import { Field, FieldLabel } from "@cogito-app/ui/components/selia/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+} from "@cogito-app/ui/components/selia/field";
 import { DatePicker } from "@cogito-app/ui/components/selia/date-picker";
 import {
   Select,
@@ -62,6 +66,7 @@ import {
 } from "@cogito-app/api/modules/content-admin/content-admin.types";
 import { client, orpc } from "@/utils/orpc";
 import { getUserFacingError } from "@/lib/error-message";
+import type { ZodError } from "zod";
 
 type Row = {
   id: string;
@@ -88,6 +93,56 @@ const defaults = (): Draft => ({
   registrationLink: "",
   socialMediaLink: "",
 });
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  description: "Description",
+  category: "Resource category",
+  fileId: "Private PDF",
+  location: "Location",
+  startDate: "Start date",
+  endDate: "End date",
+  categoryIds: "Competition types",
+  educationLevels: "Education levels",
+  scale: "Scale",
+  organizer: "Organizer",
+  registrationDeadline: "Registration deadline",
+  registrationLink: "Registration link",
+  socialMediaLink: "Social media link",
+};
+
+function friendlyFieldMessage(key: string, message: string) {
+  const label = FIELD_LABELS[key] ?? "This field";
+  const normalized = message.toLowerCase();
+  if (normalized.includes("failed to construct 'url'")) {
+    return "Enter a full web address starting with http:// or https://.";
+  }
+  if (normalized.includes("invalid url")) {
+    return "Enter a full web address starting with http:// or https://.";
+  }
+  if (normalized.includes("end date must be on or after")) {
+    return "The end date must be on or after the start date.";
+  }
+  if (
+    normalized.includes("invalid") &&
+    ["startDate", "endDate", "registrationDeadline"].includes(key)
+  ) {
+    return "Enter a valid date.";
+  }
+  if (normalized.includes("too small") || normalized.includes(">=1")) {
+    return `${label} is required.`;
+  }
+  if (normalized.includes("too big") || normalized.includes("<=500")) {
+    return `${label} is too long.`;
+  }
+  if (
+    normalized.includes("invalid input") ||
+    normalized.includes("invalid_type")
+  ) {
+    return `Check ${label.toLowerCase()} and try again.`;
+  }
+  return message;
+}
+
 export function ContentPage({
   kind,
   preview,
@@ -143,6 +198,7 @@ export function ContentPage({
   }
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [pdfPreview, setPdfPreview] = useState<string | null>(null);
   useEffect(
@@ -201,12 +257,14 @@ export function ContentPage({
     setCategoryIds((row?.categoryIds as string[]) ?? []);
     setReason("");
     setError("");
+    setFieldErrors({});
     setMessage("");
   }
   async function save() {
     if (!draft) return;
     setBusy(true);
     setError("");
+    setFieldErrors({});
     setMessage("");
     try {
       const common = {
@@ -269,11 +327,32 @@ export function ContentPage({
             : orpc.content.listCompetitions.key(),
       });
     } catch (e) {
-      setError(
-        e instanceof Error && e.name === "ZodError"
-          ? "Check the required fields, links and date range. Dates use WIB."
-          : getUserFacingError(e),
-      );
+      const issues =
+        e && typeof e === "object" && Array.isArray((e as ZodError).issues)
+          ? (e as ZodError).issues
+          : null;
+      if (issues) {
+        const next: Record<string, string> = {};
+        let generalMessage = "";
+        for (const issue of issues) {
+          const key = issue.path.length ? String(issue.path[0]) : "";
+          const friendly = friendlyFieldMessage(key, issue.message);
+          if (key) {
+            if (!next[key]) next[key] = friendly;
+          } else if (!generalMessage) {
+            generalMessage = friendly;
+          }
+        }
+        setFieldErrors(next);
+        setError(
+          generalMessage ||
+            (Object.keys(next).length
+              ? "Please fix the highlighted fields and try again."
+              : "Please check the information you entered and try again."),
+        );
+        return;
+      }
+      setError(getUserFacingError(e));
     } finally {
       setBusy(false);
     }
@@ -328,56 +407,78 @@ export function ContentPage({
       setBusy(false);
     }
   }
+  const clearFieldError = (key: string) => {
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
   const field = (
     key: string,
     label: string,
     required = false,
     multiline = false,
-  ) => (
-    <Field key={key}>
-      <FieldLabel htmlFor={`content-${key}`}>{label}</FieldLabel>
-      {["startDate", "endDate", "registrationDeadline"].includes(key) ? (
-        <DatePicker
-          id={`content-${key}`}
-          required={required}
-          value={
-            draft?.[key]
-              ? new Date(draft[key]!).toLocaleDateString("sv-SE", {
-                  timeZone: "Asia/Jakarta",
-                })
-              : ""
-          }
-          onChange={(value) =>
-            setDraft({
-              ...draft,
-              [key]: value
-                ? `${value}T${draft?.[key] ? new Date(draft[key]!).toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour12: false }) : "00:00:00"}+07:00`
-                : "",
-            })
-          }
-        />
-      ) : multiline ? (
-        <Textarea
-          id={`content-${key}`}
-          value={draft?.[key] ?? ""}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-        />
-      ) : (
-        <Input
-          id={`content-${key}`}
-          required={required}
-          type="text"
-          value={draft?.[key] ?? ""}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-        />
-      )}
-    </Field>
-  );
+  ) => {
+    const fieldError = fieldErrors[key];
+    return (
+      <Field key={key} invalid={Boolean(fieldError)}>
+        <FieldLabel htmlFor={`content-${key}`}>{label}</FieldLabel>
+        {["startDate", "endDate", "registrationDeadline"].includes(key) ? (
+          <DatePicker
+            id={`content-${key}`}
+            required={required}
+            value={
+              draft?.[key]
+                ? new Date(draft[key]!).toLocaleDateString("sv-SE", {
+                    timeZone: "Asia/Jakarta",
+                  })
+                : ""
+            }
+            onChange={(value) => {
+              clearFieldError(key);
+              setDraft({
+                ...draft,
+                [key]: value
+                  ? `${value}T${draft?.[key] ? new Date(draft[key]!).toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour12: false }) : "00:00:00"}+07:00`
+                  : "",
+              });
+            }}
+          />
+        ) : multiline ? (
+          <Textarea
+            id={`content-${key}`}
+            value={draft?.[key] ?? ""}
+            aria-invalid={Boolean(fieldError)}
+            onChange={(e) => {
+              clearFieldError(key);
+              setDraft({ ...draft, [key]: e.target.value });
+            }}
+          />
+        ) : (
+          <Input
+            id={`content-${key}`}
+            required={required}
+            type="text"
+            value={draft?.[key] ?? ""}
+            aria-invalid={Boolean(fieldError)}
+            onChange={(e) => {
+              clearFieldError(key);
+              setDraft({ ...draft, [key]: e.target.value });
+            }}
+          />
+        )}
+        {fieldError ? <FieldError match>{fieldError}</FieldError> : null}
+      </Field>
+    );
+  };
   const closeEditor = () =>
     requestAction(() => {
       setDraft(null);
       setPdfPreview(null);
       setError("");
+      setFieldErrors({});
     });
   const editorTitle = `${editing ? "Edit" : "Add"} ${kind === "resource" ? "resource" : "event"}`;
   const editorBody = draft ? (
@@ -401,7 +502,7 @@ export function ContentPage({
         {kind === "resource" ? (
           <>
             {field("category", "Resource category", true)}
-            <Field>
+            <Field invalid={Boolean(fieldErrors.fileId)}>
               <FieldLabel htmlFor="content-pdf">
                 Private PDF (up to 5 MiB)
               </FieldLabel>
@@ -453,6 +554,9 @@ export function ContentPage({
                   ? draft.fileName || "A private PDF is attached."
                   : "Upload a PDF before saving."}
               </Text>
+              {fieldErrors.fileId ? (
+                <FieldError match>{fieldErrors.fileId}</FieldError>
+              ) : null}
             </Field>
           </>
         ) : (
@@ -463,16 +567,17 @@ export function ContentPage({
             <Text className="text-muted">
               Dates use WIB. End calendar date is included.
             </Text>
-            <Field>
+            <Field invalid={Boolean(fieldErrors.categoryIds)}>
               <FieldLabel htmlFor="content-types">Competition types</FieldLabel>
               <Select
                 multiple
                 value={categoryIds}
-                onValueChange={(values) =>
+                onValueChange={(values) => {
+                  clearFieldError("categoryIds");
                   setCategoryIds(
                     Array.isArray(values) ? values.map(String) : [],
-                  )
-                }
+                  );
+                }}
               >
                 <SelectTrigger id="content-types">
                   <SelectValue placeholder="Select competition types" />
@@ -494,8 +599,11 @@ export function ContentPage({
                   </SelectList>
                 </SelectPopup>
               </Select>
+              {fieldErrors.categoryIds ? (
+                <FieldError match>{fieldErrors.categoryIds}</FieldError>
+              ) : null}
             </Field>
-            <Field>
+            <Field invalid={Boolean(fieldErrors.educationLevels)}>
               <FieldLabel htmlFor="content-levels">Education levels</FieldLabel>
               <Select
                 multiple
@@ -503,14 +611,15 @@ export function ContentPage({
                   .split(",")
                   .map((v) => v.trim())
                   .filter(Boolean)}
-                onValueChange={(values) =>
+                onValueChange={(values) => {
+                  clearFieldError("educationLevels");
                   setDraft({
                     ...draft,
                     educationLevels: Array.isArray(values)
                       ? values.join(",")
                       : "",
-                  })
-                }
+                  });
+                }}
               >
                 <SelectTrigger id="content-levels">
                   <SelectValue placeholder="Select education levels" />
@@ -527,17 +636,21 @@ export function ContentPage({
                   </SelectList>
                 </SelectPopup>
               </Select>
+              {fieldErrors.educationLevels ? (
+                <FieldError match>{fieldErrors.educationLevels}</FieldError>
+              ) : null}
             </Field>
-            <Field>
+            <Field invalid={Boolean(fieldErrors.scale)}>
               <FieldLabel htmlFor="content-scale">Scale</FieldLabel>
               <Select
                 value={draft.scale || "none"}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
+                  clearFieldError("scale");
                   setDraft({
                     ...draft,
                     scale: value === "none" ? "" : String(value),
-                  })
-                }
+                  });
+                }}
               >
                 <SelectTrigger id="content-scale">
                   <SelectValue />
@@ -550,6 +663,9 @@ export function ContentPage({
                   </SelectList>
                 </SelectPopup>
               </Select>
+              {fieldErrors.scale ? (
+                <FieldError match>{fieldErrors.scale}</FieldError>
+              ) : null}
             </Field>
             {field("organizer", "Organizer")}
             {field("registrationDeadline", "Registration deadline (WIB)")}

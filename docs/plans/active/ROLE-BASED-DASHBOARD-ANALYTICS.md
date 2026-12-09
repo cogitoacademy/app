@@ -313,6 +313,12 @@ Plan:
   are approved.
 - Rename existing labels where needed so "gross" cannot imply realized cash.
 
+Landed slice (2026-12-09): the summary card is labeled **Private bookings** and
+states that cohort and masterclass registrations are excluded. Class
+registration counts and rosters live in the Class studio, and the admin
+dashboard adds an **Academy registrations** insight from the class-enrollment
+summary endpoint instead of merging them into the private-booking aggregate.
+
 Priority: **P0 semantic cleanup**, **P1 payment/payout analytics**.
 
 ### A3 - "Where does booking funnel break?"

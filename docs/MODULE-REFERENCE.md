@@ -55,6 +55,8 @@ Admin session actions are mounted in the corresponding curriculum accordion. `Ac
 
 `ClassDetailView` owns common class presentation. Student `ClassDetailPage` fetches the public catalog record and mounts enrollment; `AdminClassDetailPage` uses the guarded admin record and mounts administration/session details plus `ClassAdminManagement`. Management preserves existing reason validation, expected versions, cancellation quotes and idempotency keys. Academy service `withAbsenceHistory` enriches both admin list and get; public serialization stays separate. Admin actions invalidate the admin detail/list and classes query families.
 
+`class-enrollment.admin-roster` is the admin-only registration read model behind those admin pages. It joins enrollments, students, sessions and allocations without touching enrollment mutations. `getEnrollments` returns per-class counts, per-session booked/capacity seats, and the enrollment roster; `getSummaries` returns the list-card aggregate for every class. Seats count held allocations for active or pending enrollments, while active/pending student counts follow enrollment state; released seats and expired/cancelled seats are excluded but historical rows remain visible. The class studio renders the summary on published/postponed cards and the detail page renders the roster plus per-session occupancy; actions continue to invalidate the same query families.
+
 The canonical booking route selects the complete `AdminBookingDetailPage` for admins and `BookingDetailPage` for student/tutor viewers. Admin extensions share the booking presentation rather than a second detail layout. Operations retains its queue, wallet lookup and room operations; queue/room links target `/bookings/$bookingId`.
 
 ## Shared reason action dialog (2 November 2026)
@@ -309,7 +311,12 @@ include pagination. No changes to selection, ownership or chargeable entitlement
 
 `content-admin` follows repo/service/handler/router composition. Validation is
 single-language-neutral text, trimmed required titles, explicit-offset ISO dates,
-non-reversed ranges, bounded HTTP(S) links and unique catalog category IDs.
+non-reversed ranges, bounded HTTP(S) links and unique catalog category IDs. Link
+validation catches malformed URLs before parsing, accepts only full `http://` or
+`https://` addresses, and returns plain-language issue messages. The admin event
+editor maps issues to their own fields (title, description, location, dates,
+competition types, education levels, scale, organizer, registration/social
+links, PDF) and keeps a summary prompt instead of exposing a browser error.
 Mutations take the existing catalog advisory lock, check expected row version,
 validate file/category references and write content plus `content.created`,
 `content.updated` or `content.deleted` audit atomically, with admin actor/reason.

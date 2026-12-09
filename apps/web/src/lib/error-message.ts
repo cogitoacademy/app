@@ -27,6 +27,12 @@ export function getUserFacingError(
   const normalized = message.toLowerCase();
 
   if (!message) return fallback;
+  if (
+    normalized.includes("failed to construct 'url'") ||
+    normalized.includes("invalid url")
+  ) {
+    return "One of the links looks invalid. Check that it starts with http:// or https:// and try again.";
+  }
   if (normalized.includes("input validation")) {
     return "Check the information you entered and try again.";
   }

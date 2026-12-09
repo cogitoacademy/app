@@ -5,6 +5,7 @@ import { mapClassEnrollmentError } from "./class-enrollment.errors";
 import type { ClassEnrollmentService } from "./class-enrollment.service";
 import {
   adminClassCancellationInput,
+  adminClassEnrollmentsInput,
   adminClassMinimumCheckInput,
   adminClassMinimumDecisionInput,
   adminClassSessionCancellationInput,
@@ -117,6 +118,20 @@ export function createClassEnrollmentHandler(service: ClassEnrollmentService) {
     }) =>
       withDomainMap(
         () => service.getAdminMinimumCheck(input.classId),
+        mapClassEnrollmentError,
+      ),
+    getAdminClassEnrollments: async ({
+      input,
+    }: {
+      input: z.infer<typeof adminClassEnrollmentsInput>;
+    }) =>
+      withDomainMap(
+        () => service.getAdminClassEnrollments(input.classId),
+        mapClassEnrollmentError,
+      ),
+    getAdminClassEnrollmentSummaries: async () =>
+      withDomainMap(
+        () => service.getAdminClassEnrollmentSummaries(),
         mapClassEnrollmentError,
       ),
     previewAdminMinimumDecision: async ({
