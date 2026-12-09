@@ -469,7 +469,7 @@ export function ContentPage({
             }}
           />
         )}
-        {fieldError ? <FieldError>{fieldError}</FieldError> : null}
+        {fieldError ? <FieldError match>{fieldError}</FieldError> : null}
       </Field>
     );
   };
@@ -555,7 +555,7 @@ export function ContentPage({
                   : "Upload a PDF before saving."}
               </Text>
               {fieldErrors.fileId ? (
-                <FieldError>{fieldErrors.fileId}</FieldError>
+                <FieldError match>{fieldErrors.fileId}</FieldError>
               ) : null}
             </Field>
           </>
@@ -600,7 +600,7 @@ export function ContentPage({
                 </SelectPopup>
               </Select>
               {fieldErrors.categoryIds ? (
-                <FieldError>{fieldErrors.categoryIds}</FieldError>
+                <FieldError match>{fieldErrors.categoryIds}</FieldError>
               ) : null}
             </Field>
             <Field invalid={Boolean(fieldErrors.educationLevels)}>
@@ -637,7 +637,7 @@ export function ContentPage({
                 </SelectPopup>
               </Select>
               {fieldErrors.educationLevels ? (
-                <FieldError>{fieldErrors.educationLevels}</FieldError>
+                <FieldError match>{fieldErrors.educationLevels}</FieldError>
               ) : null}
             </Field>
             <Field invalid={Boolean(fieldErrors.scale)}>
@@ -664,7 +664,7 @@ export function ContentPage({
                 </SelectPopup>
               </Select>
               {fieldErrors.scale ? (
-                <FieldError>{fieldErrors.scale}</FieldError>
+                <FieldError match>{fieldErrors.scale}</FieldError>
               ) : null}
             </Field>
             {field("organizer", "Organizer")}
