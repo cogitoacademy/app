@@ -311,7 +311,12 @@ include pagination. No changes to selection, ownership or chargeable entitlement
 
 `content-admin` follows repo/service/handler/router composition. Validation is
 single-language-neutral text, trimmed required titles, explicit-offset ISO dates,
-non-reversed ranges, bounded HTTP(S) links and unique catalog category IDs.
+non-reversed ranges, bounded HTTP(S) links and unique catalog category IDs. Link
+validation catches malformed URLs before parsing, accepts only full `http://` or
+`https://` addresses, and returns plain-language issue messages. The admin event
+editor maps issues to their own fields (title, description, location, dates,
+competition types, education levels, scale, organizer, registration/social
+links, PDF) and keeps a summary prompt instead of exposing a browser error.
 Mutations take the existing catalog advisory lock, check expected row version,
 validate file/category references and write content plus `content.created`,
 `content.updated` or `content.deleted` audit atomically, with admin actor/reason.
