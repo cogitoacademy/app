@@ -3028,7 +3028,7 @@ All procedures are POST (oRPC convention). Auth via session cookies.
 
 - `me`, `getProfile`, `updateProfile`, `searchStudents`, `deleteAccount`
 - `searchStudents` accepts a name/email lookup but returns only `id`, `name`, and `image`.
-- `deleteAccount` is student-only self-service hard deletion for accounts with no bookings, payments, Marks/ledger history, academy enrollments, or referral activity. It requires the account email and, for email/password accounts, the current password. The service locks and re-checks the account inside one transaction, deletes the user's unused friend code, deletes the user row (cascading auth/profile/wallet/notification/content rows), audits `account_deleted`, and revokes every Better Auth session. Blocked accounts must contact support. The deleted email can be reused for a new signup. Uploaded storage objects are not removed yet.
+- `deleteAccount` is student-only self-service hard deletion for accounts with no bookings, payments, Marks/ledger history, academy enrollments, or referral activity. It requires the account email as confirmation. The service locks and re-checks the account inside one transaction, deletes the user's unused friend code, deletes the user row (cascading auth/profile/wallet/notification/content rows), audits `account_deleted`, and revokes every Better Auth session. Blocked accounts must contact support. The deleted email can be reused for a new signup. Uploaded storage objects are not removed yet.
 
 ### Admin Module (admin)
 

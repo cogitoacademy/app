@@ -60,26 +60,6 @@ export class AccountDeletionConfirmationError extends DomainError {
   }
 }
 
-export class AccountDeletionPasswordRequiredError extends DomainError {
-  readonly domain = "auth";
-  constructor(userId: string) {
-    super(
-      "ACCOUNT_DELETE_PASSWORD_REQUIRED",
-      "Enter your password to confirm account deletion.",
-      { userId },
-    );
-  }
-}
-
-export class AccountDeletionInvalidPasswordError extends DomainError {
-  readonly domain = "auth";
-  constructor(userId: string) {
-    super("ACCOUNT_DELETE_INVALID_PASSWORD", "That password is incorrect.", {
-      userId,
-    });
-  }
-}
-
 export class AccountDeletionUnsupportedRoleError extends DomainError {
   readonly domain = "auth";
   constructor(userId: string, role: string) {
@@ -99,11 +79,7 @@ export function mapAuthError(err: DomainError): ORPCError<string, undefined> {
     return forbidden(err.message, err);
   if (err instanceof AccountDeletionBlockedError)
     return conflict(err.message, err);
-  if (
-    err instanceof AccountDeletionConfirmationError ||
-    err instanceof AccountDeletionPasswordRequiredError ||
-    err instanceof AccountDeletionInvalidPasswordError
-  )
+  if (err instanceof AccountDeletionConfirmationError)
     return badRequest(err.message, err);
   if (err instanceof AccountDeletionUnsupportedRoleError)
     return forbidden(err.message, err);

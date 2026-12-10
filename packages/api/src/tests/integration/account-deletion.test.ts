@@ -62,7 +62,7 @@ describe("self-service account deletion", () => {
     });
 
     await expect(
-      client.auth.deleteAccount({ confirmEmail: email, password }),
+      client.auth.deleteAccount({ confirmEmail: email }),
     ).resolves.toEqual({ deleted: true });
 
     expect(
@@ -102,28 +102,6 @@ describe("self-service account deletion", () => {
     await expect(
       client.auth.deleteAccount({
         confirmEmail: "someone-else@cogito.test",
-        password: "Test1234!",
-      }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-    expect(
-      await db.query.user.findFirst({ where: eq(user.email, email) }),
-    ).toBeDefined();
-  });
-
-  test("rejects a wrong password", async () => {
-    const email = newEmail("delete-wrong-password");
-    const { cookie } = await signUpAndSignIn(
-      email,
-      "Test1234!",
-      "Wrong Password",
-    );
-    const client = createTestClient(await createTestContext(cookie));
-
-    await expect(
-      client.auth.deleteAccount({
-        confirmEmail: email,
-        password: "Wrong1234!",
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
@@ -175,7 +153,6 @@ describe("self-service account deletion", () => {
     await expect(
       client.auth.deleteAccount({
         confirmEmail: email,
-        password: "Test1234!",
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
@@ -209,7 +186,6 @@ describe("self-service account deletion", () => {
     await expect(
       client.auth.deleteAccount({
         confirmEmail: email,
-        password: "Test1234!",
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 

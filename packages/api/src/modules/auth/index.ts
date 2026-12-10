@@ -4,7 +4,7 @@ import { createAuthRepo } from "./auth.repo";
 import { createAuthService } from "./auth.service";
 import { createAuthHandler } from "./auth.handler";
 import type { AuthService } from "./auth.service";
-import type { AuthHandler, AuthHandlerDeps } from "./auth.handler";
+import type { AuthHandler } from "./auth.handler";
 import type { WalletSnapshot } from "../wallet/wallet.service";
 
 export type AuthModule = ReturnType<typeof createAuthModule>;
@@ -19,7 +19,6 @@ export function createAuthModule(deps: {
   audit: AuditPort;
   /** Clears every Better Auth session for the user from cache and database. */
   revokeSessions: (userId: string) => Promise<void>;
-  verifyPassword: AuthHandlerDeps["verifyPassword"];
 }) {
   const repo = createAuthRepo();
   const service = createAuthService({
@@ -29,9 +28,7 @@ export function createAuthModule(deps: {
     audit: deps.audit,
     revokeSessions: deps.revokeSessions,
   });
-  const handler = createAuthHandler(service, {
-    verifyPassword: deps.verifyPassword,
-  });
+  const handler = createAuthHandler(service);
   return { service, handler };
 }
 

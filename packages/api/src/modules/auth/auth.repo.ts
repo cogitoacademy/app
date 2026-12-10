@@ -1,6 +1,5 @@
 import { and, eq, ilike, ne, or, sql } from "drizzle-orm";
 import {
-  account,
   referralCode,
   studentProfile,
   tutorProfile,
@@ -135,7 +134,6 @@ export type AccountDeletionBlocker =
 export interface UserDeletionState {
   role: string;
   email: string;
-  hasPassword: boolean;
 }
 
 /**
@@ -143,7 +141,7 @@ export interface UserDeletionState {
  *
  * @param conn - the database connection or active transaction
  * @param userId - the user id
- * @returns the role/email plus whether a password credential exists, or null
+ * @returns the stored role and email, or null when the account is gone
  */
 async function getUserDeletionState(
   conn: DbOrTx,
@@ -154,17 +152,7 @@ async function getUserDeletionState(
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  if (!row) return null;
-
-  const [credential] = await conn
-    .select({ id: account.id })
-    .from(account)
-    .where(
-      and(eq(account.userId, userId), eq(account.providerId, "credential")),
-    )
-    .limit(1);
-
-  return { ...row, hasPassword: Boolean(credential) };
+  return row ?? null;
 }
 
 /**

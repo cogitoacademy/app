@@ -3,8 +3,6 @@ import { withDomainMap } from "../../lib/handler-utils";
 import { z } from "zod";
 import {
   AccountDeletionConfirmationError,
-  AccountDeletionInvalidPasswordError,
-  AccountDeletionPasswordRequiredError,
   mapAuthError,
   StudentSearchForbiddenError,
 } from "./auth.errors";
@@ -22,20 +20,9 @@ type DeleteAccountInput = z.infer<typeof deleteAccountInput>;
 
 export type { MeResult };
 
-export interface AuthHandlerDeps {
-  /** Verifies the current session's password when the account has one. */
-  verifyPassword?: (input: {
-    headers: Headers;
-    password: string;
-  }) => Promise<boolean>;
-}
-
 export type AuthHandler = ReturnType<typeof createAuthHandler>;
 
-export function createAuthHandler(
-  authService: AuthService,
-  deps: AuthHandlerDeps = {},
-) {
+export function createAuthHandler(authService: AuthService) {
   return {
     me: async ({ context }: { context: Context }) => {
       return withDomainMap(async () => {
@@ -114,22 +101,6 @@ export function createAuthHandler(
           input.confirmEmail.trim().toLowerCase()
         ) {
           throw new AccountDeletionConfirmationError(userId);
-        }
-
-        if (state.hasPassword) {
-          if (!input.password) {
-            throw new AccountDeletionPasswordRequiredError(userId);
-          }
-          const verified =
-            (await deps
-              .verifyPassword?.({
-                headers: context.headers,
-                password: input.password,
-              })
-              .catch(() => false)) ?? false;
-          if (!verified) {
-            throw new AccountDeletionInvalidPasswordError(userId);
-          }
         }
 
         return authService.deleteAccount(userId);

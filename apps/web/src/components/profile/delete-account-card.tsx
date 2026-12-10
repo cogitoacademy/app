@@ -22,7 +22,6 @@ import {
 } from "@cogito-app/ui/components/selia/dialog";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldLabel,
 } from "@cogito-app/ui/components/selia/field";
@@ -45,14 +44,12 @@ export function DeleteAccountCard({ email }: { email: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: async () => {
       await client.auth.deleteAccount({
         confirmEmail: confirmEmail.trim(),
-        ...(password ? { password } : {}),
       });
     },
     onSuccess: async () => {
@@ -72,7 +69,6 @@ export function DeleteAccountCard({ email }: { email: string }) {
 
   const resetDialog = () => {
     setConfirmEmail("");
-    setPassword("");
     setError(null);
   };
 
@@ -128,24 +124,6 @@ export function DeleteAccountCard({ email }: { email: string }) {
                 disabled={mutation.isPending}
                 required
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="delete-account-password">
-                Password
-              </FieldLabel>
-              <Input
-                id="delete-account-password"
-                name="delete-account-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={mutation.isPending}
-              />
-              <FieldDescription>
-                Required if you sign in with a password. Google sign-in accounts
-                confirm with the email address only.
-              </FieldDescription>
             </Field>
             {error ? <FieldError role="alert">{error}</FieldError> : null}
           </DialogBody>

@@ -57,16 +57,10 @@ describe("authRouter", () => {
       expect(result.success).toBe(true);
     });
 
-    test("deleteAccountInput accepts an email with an optional password", () => {
+    test("deleteAccountInput accepts an email confirmation", () => {
       expect(
         deleteAccountInput.safeParse({ confirmEmail: "student@cogito.test" })
           .success,
-      ).toBe(true);
-      expect(
-        deleteAccountInput.safeParse({
-          confirmEmail: "student@cogito.test",
-          password: "Secret123!",
-        }).success,
       ).toBe(true);
     });
 

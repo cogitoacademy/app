@@ -566,11 +566,10 @@ No migration is needed. Restart the API and web app to load
 `auth.deleteAccount` and the **Delete account** card on the student `/profile`
 page.
 
-Students confirm with their account email and, for email/password accounts, their
-current password; Google-only accounts confirm with the email. Deletion is a hard
-delete and is only allowed when the account has no bookings, payments,
-ledger/Marks history, academy enrollments, or referral activity. A blocked
-account receives a generic conflict message and must contact support.
+Students confirm by typing their account email. Deletion is a hard delete and is
+only allowed when the account has no bookings, payments, ledger/Marks history,
+academy enrollments, or referral activity. A blocked account receives a generic
+conflict message and must contact support.
 
 Operational rules:
 

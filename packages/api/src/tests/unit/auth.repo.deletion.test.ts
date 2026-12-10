@@ -16,35 +16,17 @@ function queuedSelect(queue: unknown[][]) {
 }
 
 describe("auth repo account deletion helpers", () => {
-  test("detects a credential account", async () => {
+  test("returns the stored role and email", async () => {
     const repo = createAuthRepo();
     const conn = {
       select: queuedSelect([
         [{ role: "student", email: "student@cogito.test" }],
-        [{ id: "account-1" }],
       ]),
     } as any;
 
     await expect(repo.getUserDeletionState(conn, "u1")).resolves.toEqual({
       role: "student",
       email: "student@cogito.test",
-      hasPassword: true,
-    });
-  });
-
-  test("reports no password for a Google-only account", async () => {
-    const repo = createAuthRepo();
-    const conn = {
-      select: queuedSelect([
-        [{ role: "student", email: "student@cogito.test" }],
-        [],
-      ]),
-    } as any;
-
-    await expect(repo.getUserDeletionState(conn, "u1")).resolves.toEqual({
-      role: "student",
-      email: "student@cogito.test",
-      hasPassword: false,
     });
   });
 

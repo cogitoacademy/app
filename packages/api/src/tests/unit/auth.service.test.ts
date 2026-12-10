@@ -51,7 +51,6 @@ function makeAuthService(overrides: RepoOverrides = {}) {
         id: "u1",
         role: "student",
         email: "u1@example.com",
-        hasPassword: true,
       })),
     findAccountDeletionBlockers:
       overrides.findAccountDeletionBlockers ?? (async () => []),
@@ -174,7 +173,6 @@ describe("Auth Service", () => {
           id: "u1",
           role: "tutor",
           email: "t1@example.com",
-          hasPassword: true,
         }),
       });
 

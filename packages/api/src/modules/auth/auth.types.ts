@@ -27,7 +27,4 @@ export const searchStudentsInput = z.object({
 
 export const deleteAccountInput = z.object({
   confirmEmail: z.string().trim().email().max(320),
-  // Required when the account has an email/password credential; Google-only
-  // accounts confirm with the email address instead.
-  password: z.string().min(1).max(128).optional(),
 });
