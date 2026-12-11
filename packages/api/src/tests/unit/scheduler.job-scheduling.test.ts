@@ -3,6 +3,7 @@ import type { Queue } from "bullmq";
 import { scheduleClassEnrollmentCheck } from "../../modules/scheduler/jobs/class-enrollment-check.job";
 import { JOB_RETENTION } from "../../modules/scheduler/scheduler.service";
 import { scheduleReconcilePayments } from "../../modules/scheduler/jobs/reconcile-payments.job";
+import { scheduleSyncClassMeetingAttendees } from "../../modules/scheduler/jobs/sync-class-meeting-attendees.job";
 import { runWithTrace } from "../../lib/trace";
 
 function queueFixture() {
@@ -53,6 +54,30 @@ test("payment reconciliation repeats every fifteen minutes with system trace dat
         opts: {
           attempts: 3,
           backoff: { type: "exponential", delay: 5_000 },
+          ...JOB_RETENTION,
+        },
+      },
+    ],
+  ]);
+});
+
+test("class meeting attendee sync repeats every five minutes with trace data", async () => {
+  const fixture = queueFixture();
+  await runWithTrace(
+    { traceId: "b".repeat(32), userId: "scheduler-user" },
+    () => scheduleSyncClassMeetingAttendees(fixture.queue),
+  );
+
+  expect(fixture.calls).toEqual([
+    [
+      "sync-class-meeting-attendees",
+      { every: 5 * 60_000 },
+      {
+        name: "sync-class-meeting-attendees",
+        data: { traceId: "b".repeat(32), userId: "scheduler-user" },
+        opts: {
+          attempts: 3,
+          backoff: { type: "exponential", delay: 1000 },
           ...JOB_RETENTION,
         },
       },

@@ -1,5 +1,8 @@
 import { describe, expect, mock, test } from "bun:test";
-import { createAcademyClassService } from "../../modules/academy-class/academy-class.service";
+import {
+  classMeetingAttendees,
+  createAcademyClassService,
+} from "../../modules/academy-class/academy-class.service";
 import { createAcademyClassHandler } from "../../modules/academy-class/academy-class.handler";
 import type { Context } from "../../context";
 import {
@@ -97,6 +100,18 @@ function fixture(
   } as unknown as Parameters<typeof createAcademyClassService>[0]);
   return { service, audit, meeting, selects, records, updates };
 }
+
+test("class meeting attendees dedupe case-insensitively and omit missing names", () => {
+  expect(
+    classMeetingAttendees({ email: "Tutor@Example.com", name: "Tutor" }, [
+      { email: "tutor@example.com", name: "Duplicate tutor" },
+      { email: "student@example.com" },
+    ]),
+  ).toEqual([
+    { email: "Tutor@Example.com", name: "Tutor" },
+    { email: "student@example.com" },
+  ]);
+});
 
 describe("tutor absence and replacement boundaries", () => {
   const session = {
@@ -304,6 +319,7 @@ describe("academy class service reads and meeting recovery", () => {
       },
       tutorName: "Tutor",
       tutorEmail: "tutor@example.test",
+      students: [{ email: "student@example.test", name: "Student" }],
     };
     const providers = scenario.startsWith("primitive-update")
       ? {
@@ -1146,6 +1162,134 @@ describe("academy class service reads and meeting recovery", () => {
       failed: 0,
     });
     expect(f.meeting.createMeeting).not.toHaveBeenCalled();
+  });
+
+  test("meeting attendee sync reconciles the tutor and funded students", async () => {
+    const sync = mock(async () => true);
+    const f = fixture(
+      [
+        [
+          {
+            sessionId: "session-1",
+            externalEventId: "event-1",
+            startAt: new Date("2035-02-01T10:00:00.000Z"),
+            endAt: new Date("2035-02-01T11:00:00.000Z"),
+            tutorName: "Tutor",
+            tutorEmail: "tutor@example.test",
+          },
+        ],
+        [{ email: "student@example.test", name: "Student" }],
+      ],
+      [],
+      [],
+      [],
+      undefined,
+      [],
+      { syncAcademyClassEventAttendees: sync },
+    );
+
+    await expect(f.service.syncMeetingAttendees()).resolves.toEqual({
+      checked: 1,
+      updated: 1,
+      failed: 0,
+    });
+    expect(sync).toHaveBeenCalledWith("event-1", "session-1", [
+      { email: "tutor@example.test", name: "Tutor" },
+      { email: "student@example.test", name: "Student" },
+    ]);
+  });
+
+  test("meeting attendee sync counts provider failures", async () => {
+    const sync = mock(async () => {
+      throw new Error("Provider down");
+    });
+    const f = fixture(
+      [
+        [
+          {
+            sessionId: "session-1",
+            externalEventId: "event-1",
+            startAt: new Date("2035-02-01T10:00:00.000Z"),
+            endAt: new Date("2035-02-01T11:00:00.000Z"),
+            tutorName: "Tutor",
+            tutorEmail: "tutor@example.test",
+          },
+        ],
+        [{ email: "student@example.test", name: "Student" }],
+      ],
+      [],
+      [],
+      [],
+      undefined,
+      [],
+      { syncAcademyClassEventAttendees: sync },
+    );
+
+    await expect(f.service.syncMeetingAttendees()).resolves.toEqual({
+      checked: 1,
+      updated: 0,
+      failed: 1,
+    });
+  });
+
+  test("meeting attendee sync deduplicates emails and counts unchanged lists", async () => {
+    const sync = mock(async () => false);
+    const f = fixture(
+      [
+        [
+          {
+            sessionId: "session-1",
+            externalEventId: "event-1",
+            startAt: new Date("2035-02-01T10:00:00.000Z"),
+            endAt: new Date("2035-02-01T11:00:00.000Z"),
+            tutorName: "Tutor",
+            tutorEmail: "tutor@example.test",
+          },
+        ],
+        [
+          { email: "TUTOR@example.test", name: "Duplicate tutor" },
+          { email: "student@example.test", name: "Student" },
+        ],
+      ],
+      [],
+      [],
+      [],
+      undefined,
+      [],
+      { syncAcademyClassEventAttendees: sync },
+    );
+
+    await expect(f.service.syncMeetingAttendees()).resolves.toEqual({
+      checked: 1,
+      updated: 0,
+      failed: 0,
+    });
+    expect(sync).toHaveBeenCalledWith("event-1", "session-1", [
+      { email: "tutor@example.test", name: "Tutor" },
+      { email: "student@example.test", name: "Student" },
+    ]);
+  });
+
+  test("meeting attendee sync is a no-op without a provider hook", async () => {
+    const f = fixture();
+    await expect(f.service.syncMeetingAttendees()).resolves.toEqual({
+      checked: 0,
+      updated: 0,
+      failed: 0,
+    });
+  });
+
+  test("meeting attendee sync returns early when no sessions are due", async () => {
+    const sync = mock(async () => true);
+    const f = fixture([[]], [], [], [], undefined, [], {
+      syncAcademyClassEventAttendees: sync,
+    });
+    await expect(f.service.syncMeetingAttendees()).resolves.toEqual({
+      checked: 0,
+      updated: 0,
+      failed: 0,
+    });
+    expect(sync).not.toHaveBeenCalled();
   });
 });
 

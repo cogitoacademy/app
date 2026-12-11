@@ -30,6 +30,10 @@ export interface MeetingEventDetails {
   creationGeneration?: number;
   /** Existing provider event to resume when conference generation is pending. */
   externalEventId?: string;
+  /** Class events hide the guest list so student emails are not exposed. */
+  guestsCanSeeOtherGuests?: boolean;
+  /** Class events prevent students from inviting additional outsiders. */
+  guestsCanInviteOthers?: boolean;
 }
 
 export interface AcademyClassMeetingResult {
@@ -55,7 +59,7 @@ export interface MeetingPort {
     sessionId: string,
     scheduledStartAt: Date,
     scheduledEndAt: Date,
-    attendee?: MeetingAttendee,
+    attendees?: MeetingAttendee[],
     details?: MeetingEventDetails,
   ): Promise<AcademyClassMeetingResult>;
   /** Updates the durable calendar event after a one-time cohort postponement. */
@@ -64,8 +68,18 @@ export interface MeetingPort {
     sessionId: string,
     scheduledStartAt: Date,
     scheduledEndAt: Date,
-    attendee?: MeetingAttendee,
+    attendees?: MeetingAttendee[],
   ): Promise<void>;
+  /**
+   * Reconciles the Calendar guest list for a class session with the current
+   * tutor and funded students. Returns true only when the provider event was
+   * actually changed, so the scheduler does not send duplicate invites.
+   */
+  syncAcademyClassEventAttendees?(
+    externalEventId: string | null,
+    sessionId: string,
+    attendees: MeetingAttendee[],
+  ): Promise<boolean>;
   /**
    * Creates a provider-side meeting event and persists the local
    * `meetingEvent` row.

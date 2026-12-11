@@ -144,6 +144,14 @@ If the provider fails during acceptance, the booking intentionally remains `conf
 
 Automatic Meet setup is not a hard dependency for completing an online booking. If the link is still missing after the retry window, the assigned tutor can open the booking detail and use **Add meeting link** for their own `confirmed`/`scheduled` booking. An admin can add or replace the link from `/admin` for an eligible online booking. The link is validated as an `http`/`https` URL and is written to the active meeting-attempt row so the student detail becomes ready.
 
+## Academy class guest sync
+
+Class sessions are published before students enroll, so their Calendar event starts with the assigned tutor as the only guest. A repeatable `sync-class-meeting-attendees` scheduler job runs every five minutes, resolves the current tutor plus every student holding a `funded` allocation for the session, and updates the same Calendar event through the existing Calendar API. No additional OAuth scope or Meet API enablement is required.
+
+Class events set `guestsCanSeeOtherGuests=false` so student email addresses are not exposed to one another, and `guestsCanInviteOthers=false` so students cannot add outsiders. The provider compares the current guest emails before writing, so an unchanged list does not send duplicate Google invitations. The periodic reconciliation uses `sendUpdates=none` so adding a late student does not email the whole guest list; Google still places the event on Google Calendar attendees' calendars, and the app class page remains the guaranteed source of the Meet link. The initial class event creation follows `GOOGLE_CALENDAR_SEND_UPDATES` (production uses `all`). The scheduler must be enabled (`SCHEDULER_ENABLED=true`) for reconciliation. Failures are logged as `academy_class_attendee_sync_failed` and retried on the next tick.
+
+This is the class equivalent of the private-booking attendee model. It keeps access identity-based: invited students join directly under the event's Trusted access type, while anyone without an invitation still has to knock. It does not make the meeting `Open` to anyone holding the link.
+
 ## Production notes
 
 OAuth Playground is a provisioning tool, not part of the production request path. With the current Cogito implementation, an operator can use it once to authorize the calendar-owner account and obtain the refresh token; production then stores that token on the API server and refreshes short-lived access tokens directly with Google.

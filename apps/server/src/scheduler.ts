@@ -9,6 +9,7 @@ import { scheduleCheckTutorLateness } from "@cogito-app/api/modules/scheduler/jo
 import { scheduleSendNotificationEmail } from "@cogito-app/api/modules/scheduler/jobs/send-notification-email.job";
 import { scheduleEscalateSupportTickets } from "@cogito-app/api/modules/scheduler/jobs/escalate-support-tickets.job";
 import { scheduleRetryFailedMeetings } from "@cogito-app/api/modules/scheduler/jobs/retry-failed-meetings.job";
+import { scheduleSyncClassMeetingAttendees } from "@cogito-app/api/modules/scheduler/jobs/sync-class-meeting-attendees.job";
 import { scheduleReconcilePayments } from "@cogito-app/api/modules/scheduler/jobs/reconcile-payments.job";
 import { scheduleClassEnrollmentCheck } from "@cogito-app/api/modules/scheduler/jobs/class-enrollment-check.job";
 import { services } from "@cogito-app/api";
@@ -63,6 +64,8 @@ export async function initScheduler(): Promise<void> {
         failed: bookingResult.failed + classResult.failed,
       };
     },
+    onSyncClassMeetingAttendees: () =>
+      services.academyClass.syncMeetingAttendees(),
     onReconcilePayments: () => services.payment.reconcilePendingPayments(50),
     onClassEnrollmentDueJobs: async () => {
       const classEnrollment = await services.classEnrollment.processDueJobs();
@@ -93,6 +96,7 @@ export async function initScheduler(): Promise<void> {
   await scheduleSendNotificationEmail(scheduler.queue);
   await scheduleEscalateSupportTickets(scheduler.queue);
   await scheduleRetryFailedMeetings(scheduler.queue);
+  await scheduleSyncClassMeetingAttendees(scheduler.queue);
   await scheduleReconcilePayments(scheduler.queue);
   await scheduleClassEnrollmentCheck(scheduler.queue);
 

@@ -21,7 +21,7 @@ import {
 } from "../booking/booking-state.types";
 import type { AuditPort } from "../audit/audit.service";
 import type { InAppNotificationPort } from "../notification/notification.service";
-import type { MeetingPort } from "../meeting/meeting.types";
+import type { MeetingAttendee, MeetingPort } from "../meeting/meeting.types";
 import {
   AcademyClassInvalidOperationError,
   AcademyClassNotFoundError,
@@ -88,6 +88,22 @@ function isMissingClassCalendarEvent(error: unknown): boolean {
   };
   const status = Number(value.response?.status ?? value.code);
   return status === 404 || status === 410;
+}
+
+export function classMeetingAttendees(
+  tutor: { email?: string | null; name?: string | null },
+  students: readonly { email?: string | null; name?: string | null }[],
+): MeetingAttendee[] {
+  const byEmail = new Map<string, MeetingAttendee>();
+  for (const attendee of [tutor, ...students]) {
+    const email = attendee.email?.trim();
+    if (!email) continue;
+    const key = email.toLowerCase();
+    if (byEmail.has(key)) continue;
+    const name = attendee.name?.trim();
+    byEmail.set(key, { email, ...(name ? { name } : {}) });
+  }
+  return [...byEmail.values()];
 }
 
 export function createAcademyClassService(deps: {
@@ -1298,6 +1314,12 @@ export function createAcademyClassService(deps: {
     if (!claimed) return null;
 
     const attempt = await repo.findMeetingAttemptDetails(deps.db, meetingId);
+    const attendees = attempt
+      ? classMeetingAttendees(
+          { email: attempt.tutorEmail, name: attempt.tutorName },
+          Array.isArray(attempt.students) ? attempt.students : [],
+        )
+      : [];
     let result: {
       provider: string;
       status: "created" | "failed" | "cancelled";
@@ -1352,7 +1374,7 @@ export function createAcademyClassService(deps: {
             attempt.session.id,
             attempt.session.startAt,
             attempt.session.endAt,
-            { email: attempt.tutorEmail, name: attempt.tutorName },
+            attendees,
           );
           processedScheduleVersion = attempt.session.version;
           result = {
@@ -1371,7 +1393,7 @@ export function createAcademyClassService(deps: {
             attempt.session.id,
             attempt.session.startAt,
             attempt.session.endAt,
-            { email: attempt.tutorEmail, name: attempt.tutorName },
+            attendees,
             {
               title: `Cogito ${attempt.academyClass.titleEn}: ${attempt.session.titleEn}`,
               externalEventId: attempt.meeting.externalEventId ?? undefined,
@@ -1483,6 +1505,53 @@ export function createAcademyClassService(deps: {
       failed,
       cancelled,
     };
+  }
+
+  async function syncMeetingAttendees() {
+    const sync = deps.meeting.syncAcademyClassEventAttendees;
+    if (!sync) return { checked: 0, updated: 0, failed: 0 };
+    const now = currentTime();
+    const candidates = await repo.listMeetingAttendeeSyncCandidates(
+      deps.db,
+      now,
+      100,
+    );
+    let updated = 0;
+    let failed = 0;
+    for (let index = 0; index < candidates.length; index += 4) {
+      const outcomes = await Promise.all(
+        candidates.slice(index, index + 4).map(async (candidate) => {
+          try {
+            const students = await repo.listSessionAttendees(
+              deps.db,
+              candidate.sessionId,
+            );
+            const attendees = classMeetingAttendees(
+              { email: candidate.tutorEmail, name: candidate.tutorName },
+              students,
+            );
+            return (await sync(
+              candidate.externalEventId,
+              candidate.sessionId,
+              attendees,
+            ))
+              ? ("updated" as const)
+              : ("unchanged" as const);
+          } catch (error) {
+            log({
+              level: "warn",
+              action: "academy_class_attendee_sync_failed",
+              sessionId: candidate.sessionId,
+              error: { message: String(error) },
+            });
+            return "failed" as const;
+          }
+        }),
+      );
+      updated += outcomes.filter((outcome) => outcome === "updated").length;
+      failed += outcomes.filter((outcome) => outcome === "failed").length;
+    }
+    return { checked: candidates.length, updated, failed };
   }
 
   async function publish(actorId: string, input: PublishInput) {
@@ -1637,6 +1706,7 @@ export function createAcademyClassService(deps: {
     replaceAbsentTutor,
     rescheduleSession,
     retryFailedMeetings,
+    syncMeetingAttendees,
     processReadyMeetings,
   };
 }

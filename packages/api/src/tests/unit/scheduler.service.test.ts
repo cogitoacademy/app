@@ -285,6 +285,51 @@ describe("createSchedulerService", () => {
     ).toBe(true);
   });
 
+  test("handles sync-class-meeting-attendees job", async () => {
+    const onSyncClassMeetingAttendees = mock(async () => ({
+      checked: 3,
+      updated: 2,
+      failed: 1,
+    }));
+    createSchedulerService("redis://localhost:6379", {
+      onExpireBookings: mock(async () => ({ expired: 0, failed: 0 })),
+      onReleaseHolds: mock(async () => ({ released: 0 })),
+      onCheckTutorLateness: mock(async () => ({ flagged: 0, failed: 0 })),
+      onSendNotificationEmail: mock(async () => ({ sent: 0, failed: 0 })),
+      onEscalateSupportTickets: mock(async () => ({ escalated: 0 })),
+      onRetryFailedMeetings: mock(async () => ({ succeeded: 0, failed: 0 })),
+      onSyncClassMeetingAttendees,
+    });
+
+    const result = await capturedJobHandler!({
+      id: "attendee-sync-1",
+      name: "sync-class-meeting-attendees",
+      data: {},
+    });
+
+    expect(onSyncClassMeetingAttendees).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ checked: 3, updated: 2, failed: 1 });
+  });
+
+  test("defaults sync-class-meeting-attendees without a handler", async () => {
+    createSchedulerService("redis://localhost:6379", {
+      onExpireBookings: mock(async () => ({ expired: 0, failed: 0 })),
+      onReleaseHolds: mock(async () => ({ released: 0 })),
+      onCheckTutorLateness: mock(async () => ({ flagged: 0, failed: 0 })),
+      onSendNotificationEmail: mock(async () => ({ sent: 0, failed: 0 })),
+      onEscalateSupportTickets: mock(async () => ({ escalated: 0 })),
+      onRetryFailedMeetings: mock(async () => ({ succeeded: 0, failed: 0 })),
+    });
+
+    const result = await capturedJobHandler!({
+      id: "attendee-sync-2",
+      name: "sync-class-meeting-attendees",
+      data: {},
+    });
+
+    expect(result).toEqual({ checked: 0, updated: 0, failed: 0 });
+  });
+
   test("handles check-tutor-lateness job", async () => {
     const onCheckTutorLateness = mock(async () => ({
       flagged: 2,
