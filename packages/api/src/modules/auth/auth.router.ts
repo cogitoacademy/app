@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 import { protectedProcedure, studentProcedure } from "../../procedures";
-import { updateProfileInput, searchStudentsInput } from "./auth.types";
+import {
+  deleteAccountInput,
+  updateProfileInput,
+  searchStudentsInput,
+} from "./auth.types";
 import type { AuthHandler } from "./auth.handler";
 
 export function createAuthRouter(handler: AuthHandler) {
@@ -52,5 +56,17 @@ export function createAuthRouter(handler: AuthHandler) {
       })
       .input(searchStudentsInput)
       .handler(handler.searchStudents),
+
+    deleteAccount: studentProcedure
+      .route({
+        method: "POST",
+        path: "/auth/account/delete",
+        tags: ["Auth"],
+        summary: "Delete the current student's account",
+        description:
+          "Permanently deletes a student account with no bookings, payments, Marks, class enrollments, or referral history. Requires the account email. Accounts with activity are refused; there is no admin or support deletion path.",
+      })
+      .input(deleteAccountInput)
+      .handler(handler.deleteAccount),
   };
 }

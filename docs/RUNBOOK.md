@@ -560,6 +560,45 @@ in production for links. Text/alt content remains readable if images are disable
 Run `bun test ./packages/auth/src/verification-email.test.ts ./packages/api/src/tests/unit/reset-password-email.test.ts`.
 No provider send or real Gmail/Outlook rendering is part of these checks.
 
+## Self-service account deletion (10 December 2026)
+
+No migration is needed. Restart the API and web app to load
+`auth.deleteAccount` and the **Delete account** card on the student `/profile`
+page.
+
+Students confirm by typing their account email. Deletion is a hard delete and is
+only allowed when the account has no bookings, payments, ledger/Marks history,
+academy enrollments, or referral activity. A blocked account receives a conflict
+message and cannot be deleted; there is no admin or support deletion path.
+
+Operational rules:
+
+- Do not delete user rows or bookings manually to work around a block. Refund and
+  booking cancellation flows remain separate; a blocked account is not deleted
+  through this feature.
+- There is no admin or support deletion override. If a student needs the welcome
+  referral bonus on an older account, handle it as a referral correction, not by
+  deleting a financial account.
+- After a successful delete, the email is immediately reusable for a new signup
+  and all Better Auth sessions are revoked from Redis and Postgres. If a session
+  still appears for a moment, `createContext` rejects it because the user row is
+  gone.
+- Uploaded storage objects (for example a profile photo) are not removed by this
+  flow yet. Treat that as a follow-up before promising full erasure.
+
+Focused checks:
+
+```bash
+bun test packages/api/src/tests/unit/auth.service.test.ts \
+  packages/api/src/tests/unit/auth.handler.test.ts \
+  packages/api/src/tests/unit/auth.router.test.ts \
+  packages/api/src/tests/unit/context.test.ts
+bun test packages/api/src/tests/integration/account-deletion.test.ts
+```
+
+The integration file needs an approved disposable test database and reset
+consent (`TEST_DATABASE_ALLOW_RESET`, `TEST_DATABASE_RESET_TARGET`).
+
 ## Admin referral usage verification (24 October 2026)
 
 No migration is needed. Restart the API after loading the new adminReferral

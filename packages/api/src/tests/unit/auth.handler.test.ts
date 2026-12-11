@@ -1,6 +1,10 @@
 import { describe, test, expect, mock } from "bun:test";
 import { createAuthHandler } from "../../modules/auth/auth.handler";
-import { ProfileNotFoundError } from "../../modules/auth/auth.errors";
+import {
+  AccountDeletionBlockedError,
+  AccountDeletionUnsupportedRoleError,
+  ProfileNotFoundError,
+} from "../../modules/auth/auth.errors";
 import { createAuthService } from "../../modules/auth/auth.service";
 
 function makeDb() {
@@ -58,6 +62,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -78,6 +84,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -96,6 +104,8 @@ describe("AuthHandler", () => {
         authRepo: makeAuthRepo() as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
       const handler = createAuthHandler(authService);
       const context = {
@@ -108,6 +118,85 @@ describe("AuthHandler", () => {
       });
 
       expect(result.userId).toBe("u1");
+    });
+  });
+
+  describe("deleteAccount", () => {
+    const state = {
+      role: "student",
+      email: "u1@test.com",
+    };
+    const context = {
+      session: { user: { id: "u1", email: "u1@test.com" } },
+      headers: new Headers(),
+    } as any;
+
+    test("rejects a mismatched confirmation email before deleting", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler({
+        getAccountDeletionState,
+        deleteAccount,
+      } as any);
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "other@test.com" },
+        } as any),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("deletes the account with the email confirmation", async () => {
+      const getAccountDeletionState = mock(async () => state);
+      const deleteAccount = mock(async () => ({ deleted: true }));
+      const handler = createAuthHandler({
+        getAccountDeletionState,
+        deleteAccount,
+      } as any);
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com" },
+        } as any),
+      ).resolves.toEqual({ deleted: true });
+      expect(deleteAccount).toHaveBeenCalledWith("u1");
+    });
+
+    test("maps a blocked account to CONFLICT", async () => {
+      const deleteAccount = mock(async () => {
+        throw new AccountDeletionBlockedError("u1");
+      });
+      const handler = createAuthHandler({
+        getAccountDeletionState: mock(async () => state),
+        deleteAccount,
+      } as any);
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com" },
+        } as any),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    test("maps an unsupported role to FORBIDDEN", async () => {
+      const deleteAccount = mock(async () => {
+        throw new AccountDeletionUnsupportedRoleError("u1", "admin");
+      });
+      const handler = createAuthHandler({
+        getAccountDeletionState: mock(async () => state),
+        deleteAccount,
+      } as any);
+
+      await expect(
+        handler.deleteAccount({
+          context,
+          input: { confirmEmail: "u1@test.com" },
+        } as any),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 });
@@ -135,6 +224,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: walletPort as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.me("u1");
@@ -155,6 +246,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: walletPort as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.me("u1");
@@ -183,6 +276,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.getProfile("u1");
@@ -198,6 +293,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       try {
@@ -227,6 +324,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.updateProfile("u1", { phoneNumber: "999" });
@@ -249,6 +348,8 @@ describe("AuthService", () => {
         authRepo: authRepo as any,
         walletPort: makeWalletPort() as any,
         db: makeDb(),
+        audit: { record: mock(async () => {}) },
+        revokeSessions: mock(async () => {}),
       });
 
       const result = await service.updateProfile("u1", { phoneNumber: "123" });

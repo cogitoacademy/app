@@ -24,3 +24,7 @@ export const searchStudentsInput = z.object({
   query: z.string().trim().min(2).max(100),
   limit: z.number().int().min(1).max(10).default(5),
 });
+
+export const deleteAccountInput = z.object({
+  confirmEmail: z.string().trim().email().max(320),
+});

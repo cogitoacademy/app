@@ -456,6 +456,23 @@ export function createAuth(options?: {
 
 export const auth = createAuth();
 
+/**
+ * Deletes every Better Auth session for a user from Redis and the database.
+ *
+ * Better Auth's public API only revokes the current session; account deletion
+ * needs all of them. `internalAdapter.deleteSessions` is the documented runtime
+ * revoke path (the core endpoint uses it) but is not part of the public type
+ * surface, hence the narrow structural cast.
+ */
+export async function revokeAllSessionsForUser(userId: string): Promise<void> {
+  const context = (await auth.$context) as unknown as {
+    internalAdapter: {
+      deleteSessions(userIdOrSessionTokens: string): Promise<void>;
+    };
+  };
+  await context.internalAdapter.deleteSessions(userId);
+}
+
 const SIGNUP_OTP_PREFIX = "pre-account-signup-otp:";
 const SIGNUP_OUTCOME_PREFIX = "pre-account-signup-outcome:";
 const verificationRow = schema.verification;

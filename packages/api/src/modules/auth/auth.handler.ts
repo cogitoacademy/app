@@ -1,13 +1,22 @@
 import type { Context } from "../../context";
 import { withDomainMap } from "../../lib/handler-utils";
 import { z } from "zod";
-import { mapAuthError, StudentSearchForbiddenError } from "./auth.errors";
-import type { updateProfileInput, searchStudentsInput } from "./auth.types";
+import {
+  AccountDeletionConfirmationError,
+  mapAuthError,
+  StudentSearchForbiddenError,
+} from "./auth.errors";
+import type {
+  deleteAccountInput,
+  updateProfileInput,
+  searchStudentsInput,
+} from "./auth.types";
 import type { AuthService, MeResult } from "./auth.service";
 import { USER_ROLE } from "../../shared/constants";
 
 type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 type SearchStudentsInput = z.infer<typeof searchStudentsInput>;
+type DeleteAccountInput = z.infer<typeof deleteAccountInput>;
 
 export type { MeResult };
 
@@ -74,6 +83,27 @@ export function createAuthHandler(authService: AuthService) {
           name: student.name,
           image: student.image,
         }));
+      }, mapAuthError);
+    },
+
+    deleteAccount: async ({
+      context,
+      input,
+    }: {
+      context: Context;
+      input: DeleteAccountInput;
+    }) => {
+      const userId = context.session!.user.id;
+      return withDomainMap(async () => {
+        const state = await authService.getAccountDeletionState(userId);
+        if (
+          state.email.trim().toLowerCase() !==
+          input.confirmEmail.trim().toLowerCase()
+        ) {
+          throw new AccountDeletionConfirmationError(userId);
+        }
+
+        return authService.deleteAccount(userId);
       }, mapAuthError);
     },
   };

@@ -2040,12 +2040,12 @@ payment package codes stable.
 
 **Files:**
 
-- `auth.types.ts` — `updateProfileInput`, `searchStudentsInput`
-- `auth.errors.ts` — `ProfileNotFoundError`
-- `auth.repo.ts` — `findUserWithProfile`, `updateProfile`, `searchStudents`
-- `auth.service.ts` — `me`, `getProfile`, `updateProfile`, `searchStudents` (lazy-creates wallet)
-- `auth.handler.ts` — Maps session context to service calls
-- `auth.router.ts` — Protected routes for `me`, `getProfile`, `updateProfile`; `searchStudents` is **student-only** (`studentProcedure`, F16)
+- `auth.types.ts` — `updateProfileInput`, `searchStudentsInput`, `deleteAccountInput`
+- `auth.errors.ts` — `ProfileNotFoundError`, `StudentSearchForbiddenError`, and account-deletion domain errors
+- `auth.repo.ts` — `getStudentProfile`, `getTutorProfile`, `upsertProfile`, `createProfile`, `searchStudents`, `getUserDeletionState`, `findAccountDeletionBlockers`, `lockUserForDeletion`, `deleteOwnedReferralCodes`, `deleteUser`
+- `auth.service.ts` — `me`, `getProfile`, `updateProfile`, `searchStudents` (lazy-creates wallet), `getAccountDeletionState`, `deleteAccount`
+- `auth.handler.ts` — Maps session context to service calls and checks the email confirmation for deletion
+- `auth.router.ts` — Protected routes for `me`, `getProfile`, `updateProfile`; `searchStudents` and `deleteAccount` are **student-only** (`studentProcedure`, F16)
 
 **Service Methods:**
 
@@ -2054,12 +2054,15 @@ payment package codes stable.
 - `updateProfile(userId, input)` — Creates or updates student profile fields (phone, school, grade, parent contacts, and `allowContactRequests`)
 - Student account `name` and optional `image` are edited from the same UI through Better Auth `updateUser`; email is displayed read-only and is not part of `auth.updateProfile`. The compact identity header makes the avatar a keyboard-accessible photo picker trigger and marks it with a pencil badge. The picker validates JPG/PNG/WebP files in the browser, provides circular drag/zoom cropping, uploads a 512px square JPEG through the protected Upload Module, and saves the returned public URL with the account identity update.
 - `searchStudents(requesterId, query, limit)` — ILIKE search of `student`-role users by name/email, excluding the requester, up to 10 safe identity results (`id`, `name`, `image`); email is a repository-only lookup key. Exposed via `studentProcedure` so tutors/admins get FORBIDDEN (F16 — the lookup exists for the group-booking invite UI)
+- `getAccountDeletionState(userId)` — Returns the stored role and email; used by the handler to check the confirmation email
+- `deleteAccount(userId)` — Hard-deletes a clean student account inside one transaction: locks the user row, re-checks the deletion blocker set, deletes the user's own unused friend referral code, deletes the user row, audits `account_deleted`, and then revokes all Better Auth sessions. A foreign-key violation is mapped to the same blocked result as a pre-checked blocker
 
-**Dependencies:** `AuthRepo`, `WalletPort` (for lazy wallet creation)
+**Dependencies:** `AuthRepo`, `WalletPort` (for lazy wallet creation), `AuditPort`, and a session-revocation port wired to `revokeAllSessionsForUser`
 
 **Business Rules:**
 
 - Wallet is lazily created on first `me` call
+- **Self-service account deletion:** `auth.deleteAccount` is hard delete, not closure. It is only available to students and is refused when the account has any booking, payment, ledger/Marks entry, academy enrollment, saved friend/KOL referral choice (kind other than `none`), outbound referral choice, friend reward, referral semester usage, or Knowledge Bank grant created by the user. The handler requires the exact account email. There is no admin or support deletion path for a refused account. The transaction locks the user row, re-runs the blocker query, deletes the user's own friend referral code first (the `referrer_user_id` FK is `restrict`), then deletes the user; related auth, profile, wallet, notification, and content rows cascade. Financial and referral records are never silently destroyed. After commit, all Better Auth sessions are revoked from Redis and Postgres. `createContext` also returns a null session when the session user's row no longer exists, so a stale cached session cannot keep a deleted account authenticated. Uploaded storage objects (such as a profile photo) are not deleted by this flow yet; parity work is outstanding.
 - Better Auth handles session management, password hashing, and session cookies
 - **Pre-account signup OTP (REQ-AUTH-01):** public `POST /api/auth/sign-up/email-otp` stores a five-minute HMAC proof in Better Auth's existing `verification` table, scoped to normalized email and a signup-attempt UUID. A PostgreSQL advisory lock serializes the proof/cooldown transaction per email, enforces the 60-second resend cooldown across attempt IDs, and replaces the old proof on resend; the mail provider is called only after that transaction commits. If delivery fails, cleanup deletes only the proof row created by that send request, leaving a newer resend untouched. Three bad codes exhaust that proof. A cooldown echoes the caller's attempt ID only when it matches the stored proof. Custom signup, OTP-send, and outcome POST routes require a trusted `Origin` or `Referer`. Auth routing and the 10/minute/IP auth limiter share path canonicalization, including repeated encoding, separator normalization, case, and trailing slashes. The browser stores its attempt ID per normalized email in session storage, while an email edit clears the visible code/proof state. Auth logs omit OTP values, attempt IDs, passwords, and reset URLs/tokens. Public `POST /api/auth/sign-up/email` rejects requests without the matching proof. Account/session creation, proof consumption, and a 24-hour attempt outcome record share one transaction, so a failed create keeps the proof and concurrent consumers create at most one account. The winning request attempts welcome email once after commit; a provider failure is logged without rolling back the account. The outcome read reveals only whether that exact email/attempt completed, allowing the browser to recover from a lost response without replaying signup.
 - The HTTP signup route is the public boundary. Only the server-owned `completePreAccountSignup` transaction supplies Better Auth's verified-email scope after OTP validation. Direct `auth.api.signUpEmail` calls are internal-only for trusted seed, test, and provisioning code; they must not be exposed as an unauthenticated HTTP bypass or generalized with a public bypass flag.

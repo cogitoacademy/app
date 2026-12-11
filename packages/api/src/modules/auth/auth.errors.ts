@@ -4,6 +4,7 @@ import {
   notFound,
   badRequest,
   forbidden,
+  conflict,
   internalServerError,
 } from "../../lib/errors";
 
@@ -34,11 +35,53 @@ export class StudentSearchForbiddenError extends DomainError {
   }
 }
 
+export class AccountDeletionBlockedError extends DomainError {
+  readonly domain = "auth";
+  constructor(
+    userId: string,
+    readonly reasons: string[] = [],
+  ) {
+    super(
+      "ACCOUNT_DELETE_BLOCKED",
+      "This account cannot be deleted because it has bookings, payments, Marks, class enrollments, or referral activity.",
+      { userId, reasons },
+    );
+  }
+}
+
+export class AccountDeletionConfirmationError extends DomainError {
+  readonly domain = "auth";
+  constructor(userId: string) {
+    super(
+      "ACCOUNT_DELETE_CONFIRMATION",
+      "Type this account's email address to confirm deletion.",
+      { userId },
+    );
+  }
+}
+
+export class AccountDeletionUnsupportedRoleError extends DomainError {
+  readonly domain = "auth";
+  constructor(userId: string, role: string) {
+    super(
+      "ACCOUNT_DELETE_UNSUPPORTED_ROLE",
+      "Only student accounts can be deleted here.",
+      { userId, role },
+    );
+  }
+}
+
 export function mapAuthError(err: DomainError): ORPCError<string, undefined> {
   if (err instanceof ProfileNotFoundError) return notFound(err.message, err);
   if (err instanceof ValidationRequiredError)
     return badRequest(err.message, err);
   if (err instanceof StudentSearchForbiddenError)
+    return forbidden(err.message, err);
+  if (err instanceof AccountDeletionBlockedError)
+    return conflict(err.message, err);
+  if (err instanceof AccountDeletionConfirmationError)
+    return badRequest(err.message, err);
+  if (err instanceof AccountDeletionUnsupportedRoleError)
     return forbidden(err.message, err);
   return internalServerError(err.message, err);
 }

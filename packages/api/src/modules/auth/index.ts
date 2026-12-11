@@ -1,4 +1,5 @@
 import type { DbType } from "../../lib/db";
+import type { AuditPort } from "../audit/audit.service";
 import { createAuthRepo } from "./auth.repo";
 import { createAuthService } from "./auth.service";
 import { createAuthHandler } from "./auth.handler";
@@ -12,12 +13,20 @@ export interface AuthWalletPort {
   getOrCreate(userId: string): Promise<WalletSnapshot>;
 }
 
-export function createAuthModule(deps: { db: DbType; wallet: AuthWalletPort }) {
+export function createAuthModule(deps: {
+  db: DbType;
+  wallet: AuthWalletPort;
+  audit: AuditPort;
+  /** Clears every Better Auth session for the user from cache and database. */
+  revokeSessions: (userId: string) => Promise<void>;
+}) {
   const repo = createAuthRepo();
   const service = createAuthService({
     authRepo: repo,
     walletPort: deps.wallet,
     db: deps.db,
+    audit: deps.audit,
+    revokeSessions: deps.revokeSessions,
   });
   const handler = createAuthHandler(service);
   return { service, handler };

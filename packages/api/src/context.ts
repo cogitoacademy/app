@@ -26,7 +26,7 @@ export async function refreshSessionUser(
     emailVerified: boolean;
     referralChoicePending?: boolean | null;
   },
-): Promise<void> {
+): Promise<boolean> {
   const currentUser = await conn.query.user.findFirst({
     columns: {
       role: true,
@@ -35,11 +35,11 @@ export async function refreshSessionUser(
     },
     where: eq(user.id, sessionUser.id),
   });
-  if (currentUser) {
-    sessionUser.role = currentUser.role;
-    sessionUser.emailVerified = currentUser.emailVerified;
-    sessionUser.referralChoicePending = currentUser.referralChoicePending;
-  }
+  if (!currentUser) return false;
+  sessionUser.role = currentUser.role;
+  sessionUser.emailVerified = currentUser.emailVerified;
+  sessionUser.referralChoicePending = currentUser.referralChoicePending;
+  return true;
 }
 
 export async function createContext(
@@ -53,9 +53,13 @@ export async function createContext(
 ) {
   const getSession =
     deps.getSession ?? ((headers) => auth.api.getSession({ headers }));
-  const session = await getSession(context.request.headers);
+  let session = await getSession(context.request.headers);
   if (session?.user) {
-    await refreshSessionUser(deps.conn ?? db, session.user);
+    // A hard-deleted account can still have a cached Redis/cookie session for
+    // a short time. Treat a missing user row as unauthenticated so deleted
+    // accounts lose access even if session revocation is degraded.
+    const userExists = await refreshSessionUser(deps.conn ?? db, session.user);
+    if (!userExists) session = null;
   }
   return {
     session,
