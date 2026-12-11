@@ -43,7 +43,7 @@ export class AccountDeletionBlockedError extends DomainError {
   ) {
     super(
       "ACCOUNT_DELETE_BLOCKED",
-      "This account cannot be deleted because it has bookings, payments, Marks, class enrollments, or referral activity. Contact support to close it.",
+      "This account cannot be deleted because it has bookings, payments, Marks, class enrollments, or referral activity.",
       { userId, reasons },
     );
   }
@@ -65,7 +65,7 @@ export class AccountDeletionUnsupportedRoleError extends DomainError {
   constructor(userId: string, role: string) {
     super(
       "ACCOUNT_DELETE_UNSUPPORTED_ROLE",
-      "Only student accounts can be deleted here. Contact support.",
+      "Only student accounts can be deleted here.",
       { userId, role },
     );
   }

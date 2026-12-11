@@ -508,7 +508,7 @@ c. closure of the Account for any further breach, with any remaining Marks forfe
 
 (3) You may object by email within 7 (seven) calendar days of receiving the notice, and the Company must reply in writing within 14 (fourteen) calendar days of receiving your objection.
 
-(4) You may permanently delete an Account from your profile page while it has no bookings, payments, Marks, class enrollments, or referral history. Deletion removes your profile and sign-in access and allows the Registered Email to be used for a new Account. An Account with those records must be closed by contacting the Company so payments, Marks, and obligations can be handled lawfully.
+(4) You may permanently delete an Account from your profile page while it has no bookings, payments, Marks, class enrollments, or referral history. Deletion removes your profile and sign-in access and allows the Registered Email to be used for a new Account. An Account with those records cannot be deleted through this feature.
 
 ### Clause 17: Limitation Of Liability
 

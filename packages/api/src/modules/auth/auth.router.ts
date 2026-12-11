@@ -64,7 +64,7 @@ export function createAuthRouter(handler: AuthHandler) {
         tags: ["Auth"],
         summary: "Delete the current student's account",
         description:
-          "Permanently deletes a student account with no bookings, payments, Marks, class enrollments, or referral history. Requires the account email and, for password accounts, the current password. Blocked accounts must contact support.",
+          "Permanently deletes a student account with no bookings, payments, Marks, class enrollments, or referral history. Requires the account email. Accounts with activity are refused; there is no admin or support deletion path.",
       })
       .input(deleteAccountInput)
       .handler(handler.deleteAccount),

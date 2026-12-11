@@ -159,8 +159,8 @@ async function getUserDeletionState(
  * Finds records that make a hard delete unsafe or destructive.
  *
  * The self-service flow only deletes accounts with no financial, learning, or
- * referral history. Anything else must go through support so refunds, marks,
- * and counterparties are handled deliberately.
+ * referral history. Anything else is refused; this flow has no admin or
+ * support deletion path.
  *
  * @param conn - the database connection or active transaction
  * @param userId - the user id

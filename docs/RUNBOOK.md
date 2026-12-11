@@ -568,16 +568,16 @@ page.
 
 Students confirm by typing their account email. Deletion is a hard delete and is
 only allowed when the account has no bookings, payments, ledger/Marks history,
-academy enrollments, or referral activity. A blocked account receives a generic
-conflict message and must contact support.
+academy enrollments, or referral activity. A blocked account receives a conflict
+message and cannot be deleted; there is no admin or support deletion path.
 
 Operational rules:
 
-- Do not delete user rows or bookings manually to work around a block. Use the
-  refund/booking cancellation and ledger procedures first so Marks and
-  counterparties are reconciled.
-- Support cannot bypass the blocker. If a student needs the welcome referral
-  bonus on an older account, handle it as a referral/support correction, not by
+- Do not delete user rows or bookings manually to work around a block. Refund and
+  booking cancellation flows remain separate; a blocked account is not deleted
+  through this feature.
+- There is no admin or support deletion override. If a student needs the welcome
+  referral bonus on an older account, handle it as a referral correction, not by
   deleting a financial account.
 - After a successful delete, the email is immediately reusable for a new signup
   and all Better Auth sessions are revoked from Redis and Postgres. If a session

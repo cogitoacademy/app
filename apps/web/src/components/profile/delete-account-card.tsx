@@ -35,9 +35,8 @@ import { client } from "@/utils/orpc";
 
 /**
  * Self-service deletion for student accounts with no financial, learning, or
- * referral history. Accounts with activity are redirected to support because
- * their wallet, payments, bookings, and counterparties must be handled
- * deliberately.
+ * referral history. Accounts with activity are refused; there is no admin or
+ * support deletion path.
  */
 export function DeleteAccountCard({ email }: { email: string }) {
   const navigate = useNavigate();
@@ -85,10 +84,9 @@ export function DeleteAccountCard({ email }: { email: string }) {
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
         <Text className="text-sm text-muted">
-          Permanently remove your account and sign-in access. You can only
-          delete an account with no bookings, payments, Marks, class
-          enrollments, or referral history. If the account has any of these,
-          contact support.
+          Permanently remove your account and sign-in access. Only accounts with
+          no bookings, payments, Marks, class enrollments, or referral history
+          can be deleted.
         </Text>
         <Button
           type="button"
