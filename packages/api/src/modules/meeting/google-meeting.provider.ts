@@ -82,6 +82,45 @@ function isDuplicateCalendarEventError(error: unknown): boolean {
   );
 }
 
+function toCalendarAttendees(
+  attendees: MeetingAttendee[] | undefined,
+): calendar_v3.Schema$EventAttendee[] | undefined {
+  return attendees?.map((attendee) => ({
+    email: attendee.email,
+    ...(attendee.name ? { displayName: attendee.name } : {}),
+  }));
+}
+
+function attendeeEmails(
+  attendees: calendar_v3.Schema$EventAttendee[] | undefined,
+): string[] {
+  return [
+    ...new Set(
+      (attendees ?? [])
+        .map((attendee) => attendee.email?.trim().toLowerCase())
+        .filter((email): email is string => Boolean(email)),
+    ),
+  ].toSorted();
+}
+
+function sameEmails(
+  current: calendar_v3.Schema$EventAttendee[] | undefined,
+  next: calendar_v3.Schema$EventAttendee[] | undefined,
+): boolean {
+  return (
+    JSON.stringify(attendeeEmails(current)) ===
+    JSON.stringify(attendeeEmails(next))
+  );
+}
+
+function sameDate(
+  current: calendar_v3.Schema$EventDateTime | undefined,
+  next: Date,
+) {
+  if (!current?.dateTime) return false;
+  return new Date(current.dateTime).getTime() === next.getTime();
+}
+
 interface GoogleOAuthTokenResponse {
   access_token?: string;
   error?: string;
@@ -352,6 +391,12 @@ export function createGoogleMeetingProvider(
                 })),
               }
             : {}),
+          ...(details?.guestsCanSeeOtherGuests !== undefined
+            ? { guestsCanSeeOtherGuests: details.guestsCanSeeOtherGuests }
+            : {}),
+          ...(details?.guestsCanInviteOthers !== undefined
+            ? { guestsCanInviteOthers: details.guestsCanInviteOthers }
+            : {}),
           ...(details?.createConference === false
             ? {}
             : {
@@ -431,119 +476,136 @@ export function createGoogleMeetingProvider(
       endAt?: Date;
       location?: string;
       description?: string;
-      attendee?: MeetingAttendee;
+      attendees?: MeetingAttendee[];
+      guestsCanSeeOtherGuests?: boolean;
+      sendUpdates?: "none" | "all" | "externalOnly";
     },
     classEvent = false,
-  ): Promise<void> {
-    await googleMeetBreaker.execute(async () => {
+  ): Promise<boolean> {
+    return googleMeetBreaker.execute(async () => {
       const TIMEOUT_MS = 30_000;
+      const effectiveSendUpdates = changes.sendUpdates ?? sendUpdates;
       const oauthAccessToken =
         config.authType === "oauth_refresh_token"
           ? await refreshOAuthAccessToken(TIMEOUT_MS)
           : null;
+
+      function buildUpdate(current: GoogleCalendarEvent) {
+        if (classEvent && current.status === "cancelled")
+          throw missingClassEventError(eventId);
+        const nextAttendees = changes.attendees
+          ? toCalendarAttendees(changes.attendees)
+          : current.attendees;
+        const nextGuests = classEvent ? false : changes.guestsCanSeeOtherGuests;
+        const nextInviteOthers = classEvent ? false : undefined;
+        const startChanged = changes.startAt
+          ? !sameDate(current.start, changes.startAt)
+          : false;
+        const endChanged = changes.endAt
+          ? !sameDate(current.end, changes.endAt)
+          : false;
+        const locationChanged =
+          changes.location !== undefined &&
+          (current.location ?? "") !== changes.location;
+        const descriptionChanged =
+          changes.description !== undefined &&
+          (current.description ?? "") !== changes.description;
+        const attendeesChanged = changes.attendees
+          ? !sameEmails(current.attendees, nextAttendees)
+          : false;
+        const guestsChanged =
+          nextGuests !== undefined &&
+          current.guestsCanSeeOtherGuests !== nextGuests;
+        const inviteOthersChanged =
+          nextInviteOthers !== undefined &&
+          current.guestsCanInviteOthers !== nextInviteOthers;
+        if (
+          !startChanged &&
+          !endChanged &&
+          !locationChanged &&
+          !descriptionChanged &&
+          !attendeesChanged &&
+          !guestsChanged &&
+          !inviteOthersChanged
+        )
+          return null;
+        return {
+          ...current,
+          ...(changes.startAt
+            ? { start: { dateTime: changes.startAt.toISOString() } }
+            : {}),
+          ...(changes.endAt
+            ? { end: { dateTime: changes.endAt.toISOString() } }
+            : {}),
+          ...(changes.location !== undefined
+            ? { location: changes.location }
+            : {}),
+          ...(changes.description !== undefined
+            ? { description: changes.description }
+            : {}),
+          ...(nextAttendees ? { attendees: nextAttendees } : {}),
+          ...(nextGuests !== undefined
+            ? { guestsCanSeeOtherGuests: nextGuests }
+            : {}),
+          ...(nextInviteOthers !== undefined
+            ? { guestsCanInviteOthers: nextInviteOthers }
+            : {}),
+        };
+      }
+
       if (config.authType === "oauth_refresh_token") {
         const current = await getEventWithOauth(
           oauthAccessToken!,
           eventId,
           TIMEOUT_MS,
         );
-        if (classEvent && current.status === "cancelled")
-          throw missingClassEventError(eventId);
+        const body = buildUpdate(current);
+        if (!body) return false;
         const calendarId = encodeURIComponent(config.calendarId);
         const encodedEventId = encodeURIComponent(eventId);
         await fetchJson<GoogleCalendarEvent>(
-          `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodedEventId}?sendUpdates=${sendUpdates}&conferenceDataVersion=1`,
+          `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodedEventId}?sendUpdates=${effectiveSendUpdates}&conferenceDataVersion=1`,
           {
             method: "PUT",
             headers: {
               authorization: `Bearer ${oauthAccessToken}`,
               "content-type": "application/json",
             },
-            body: JSON.stringify({
-              ...current,
-              ...(changes.startAt
-                ? { start: { dateTime: changes.startAt.toISOString() } }
-                : {}),
-              ...(changes.endAt
-                ? { end: { dateTime: changes.endAt.toISOString() } }
-                : {}),
-              ...(changes.location !== undefined
-                ? { location: changes.location }
-                : {}),
-              ...(changes.description !== undefined
-                ? { description: changes.description }
-                : {}),
-              ...(changes.attendee
-                ? {
-                    attendees: [
-                      {
-                        email: changes.attendee.email,
-                        ...(changes.attendee.name
-                          ? { displayName: changes.attendee.name }
-                          : {}),
-                      },
-                    ],
-                  }
-                : {}),
-            }),
+            body: JSON.stringify(body),
           },
           TIMEOUT_MS,
         );
-      } else {
-        // `events.update` replaces the full resource; fetch first to retain
-        // the current title, attendees, and Meet conference.
-        const current = await withTimeout(
-          Promise.resolve(
-            calendar!.events.get({
-              calendarId: config.calendarId,
-              eventId,
-            }),
-          ).then((response) => response.data as GoogleCalendarEvent),
-          TIMEOUT_MS,
-          "Google Meet API timeout after 30s",
-        );
-        if (classEvent && current.status === "cancelled")
-          throw missingClassEventError(eventId);
-        await withTimeout(
-          Promise.resolve(
-            calendar!.events.update({
-              calendarId: config.calendarId,
-              eventId,
-              sendUpdates,
-              conferenceDataVersion: 1,
-              requestBody: {
-                ...current,
-                ...(changes.startAt
-                  ? { start: { dateTime: changes.startAt.toISOString() } }
-                  : {}),
-                ...(changes.endAt
-                  ? { end: { dateTime: changes.endAt.toISOString() } }
-                  : {}),
-                ...(changes.location !== undefined
-                  ? { location: changes.location }
-                  : {}),
-                ...(changes.description !== undefined
-                  ? { description: changes.description }
-                  : {}),
-                ...(changes.attendee
-                  ? {
-                      attendees: [
-                        {
-                          email: changes.attendee.email,
-                          ...(changes.attendee.name
-                            ? { displayName: changes.attendee.name }
-                            : {}),
-                        },
-                      ],
-                    }
-                  : {}),
-              },
-            }),
-          ).then(() => undefined),
-          TIMEOUT_MS,
-          "Google Meet API timeout after 30s",
-        );
+        return true;
       }
+
+      // `events.update` replaces the full resource; fetch first to retain
+      // the current title, attendees, and Meet conference.
+      const current = await withTimeout(
+        Promise.resolve(
+          calendar!.events.get({
+            calendarId: config.calendarId,
+            eventId,
+          }),
+        ).then((response) => response.data as GoogleCalendarEvent),
+        TIMEOUT_MS,
+        "Google Meet API timeout after 30s",
+      );
+      const body = buildUpdate(current);
+      if (!body) return false;
+      await withTimeout(
+        Promise.resolve(
+          calendar!.events.update({
+            calendarId: config.calendarId,
+            eventId,
+            sendUpdates: effectiveSendUpdates,
+            conferenceDataVersion: 1,
+            requestBody: body,
+          }),
+        ).then(() => undefined),
+        TIMEOUT_MS,
+        "Google Meet API timeout after 30s",
+      );
+      return true;
     });
   }
 
@@ -845,6 +907,17 @@ export function createGoogleMeetingProvider(
                         })),
                       }
                     : {}),
+                  ...(details?.guestsCanSeeOtherGuests !== undefined
+                    ? {
+                        guestsCanSeeOtherGuests:
+                          details.guestsCanSeeOtherGuests,
+                      }
+                    : {}),
+                  ...(details?.guestsCanInviteOthers !== undefined
+                    ? {
+                        guestsCanInviteOthers: details.guestsCanInviteOthers,
+                      }
+                    : {}),
                   ...(details?.createConference === false
                     ? {}
                     : {
@@ -1050,20 +1123,22 @@ export function createGoogleMeetingProvider(
     sessionId: string,
     scheduledStartAt: Date,
     scheduledEndAt: Date,
-    attendee?: MeetingAttendee,
+    attendees?: MeetingAttendee[],
     details?: MeetingEventDetails,
   ) {
     const result = await createEvent(
       `academy-class-session:${sessionId}`,
       scheduledStartAt,
       scheduledEndAt,
-      attendee ? [attendee] : undefined,
+      attendees,
       undefined,
       {
         ...details,
         title: details?.title ?? "Cogito class session",
         createConference: true,
         creationGeneration: details?.creationGeneration ?? 1,
+        guestsCanSeeOtherGuests: false,
+        guestsCanInviteOthers: false,
         idempotencyKey:
           details?.idempotencyKey ??
           academyClassCreationKey(sessionId, details?.creationGeneration ?? 1),
@@ -1091,7 +1166,7 @@ export function createGoogleMeetingProvider(
     sessionId: string,
     scheduledStartAt: Date,
     scheduledEndAt: Date,
-    attendee?: MeetingAttendee,
+    attendees?: MeetingAttendee[],
   ) {
     const startedAt = Date.now();
     const eventId =
@@ -1103,7 +1178,7 @@ export function createGoogleMeetingProvider(
         {
           startAt: scheduledStartAt,
           endAt: scheduledEndAt,
-          attendee,
+          attendees,
         },
         true,
       );
@@ -1127,10 +1202,50 @@ export function createGoogleMeetingProvider(
     }
   }
 
+  async function syncAcademyClassEventAttendees(
+    externalEventId: string | null,
+    sessionId: string,
+    attendees: MeetingAttendee[],
+  ) {
+    const startedAt = Date.now();
+    const eventId =
+      externalEventId ??
+      offlineCalendarEventId(`academy-class-session:${sessionId}`);
+    try {
+      const updated = await updateProviderEvent(
+        eventId,
+        { attendees, sendUpdates: "none" },
+        true,
+      );
+      log({
+        level: updated ? "info" : "debug",
+        action: updated
+          ? "google_meet_class_attendees_updated"
+          : "google_meet_class_attendees_unchanged",
+        sessionId,
+        eventId,
+        attendeeCount: attendees.length,
+        durationMs: Date.now() - startedAt,
+      });
+      return updated;
+    } catch (error) {
+      log({
+        level: "error",
+        action: "google_meet_class_attendees_failed",
+        sessionId,
+        eventId,
+        durationMs: Date.now() - startedAt,
+        error: { message: String(error) },
+      });
+      throw error;
+    }
+  }
+
   return {
     createEvent,
     createAcademyClassEvent,
     updateAcademyClassEvent,
+    syncAcademyClassEventAttendees,
     cancelAcademyClassEvent,
     updateEvent,
     cancelEvent,
@@ -1218,15 +1333,17 @@ export function createGoogleMeetingProviderWithFallback(
 
   return {
     createEvent,
-    createAcademyClassEvent: (sessionId, startAt, endAt, attendee, details) =>
+    createAcademyClassEvent: (sessionId, startAt, endAt, attendees, details) =>
       googleProvider.createAcademyClassEvent!(
         sessionId,
         startAt,
         endAt,
-        attendee,
+        attendees,
         details,
       ),
     updateAcademyClassEvent: googleProvider.updateAcademyClassEvent,
+    syncAcademyClassEventAttendees:
+      googleProvider.syncAcademyClassEventAttendees,
     cancelAcademyClassEvent: googleProvider.cancelAcademyClassEvent,
     updateEvent: googleProvider.updateEvent,
     cancelEvent: googleProvider.cancelEvent,

@@ -5,6 +5,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   lte,
   lt,
@@ -14,6 +15,7 @@ import {
 } from "drizzle-orm";
 import {
   academyClass,
+  academyClassEnrollmentAllocation,
   academyClassMeeting,
   academyClassSession,
   booking,
@@ -394,6 +396,57 @@ export function createAcademyClassRepo() {
       .limit(limit);
   }
 
+  async function listMeetingAttendeeSyncCandidates(
+    conn: DbOrTx,
+    now: Date,
+    limit: number,
+  ) {
+    return conn
+      .select({
+        sessionId: academyClassSession.id,
+        externalEventId: academyClassMeeting.externalEventId,
+        startAt: academyClassSession.startAt,
+        endAt: academyClassSession.endAt,
+        tutorName: user.name,
+        tutorEmail: user.email,
+      })
+      .from(academyClassMeeting)
+      .innerJoin(
+        academyClassSession,
+        eq(academyClassMeeting.sessionId, academyClassSession.id),
+      )
+      .innerJoin(academyClass, eq(academyClassSession.classId, academyClass.id))
+      .innerJoin(user, eq(academyClassSession.tutorId, user.id))
+      .where(
+        and(
+          eq(academyClassMeeting.status, "created"),
+          isNotNull(academyClassMeeting.externalEventId),
+          eq(academyClassSession.state, "scheduled"),
+          gt(academyClassSession.startAt, now),
+          inArray(academyClass.state, ["published", "postponed"]),
+        ),
+      )
+      .orderBy(asc(academyClassSession.startAt), asc(academyClassSession.id))
+      .limit(limit);
+  }
+
+  async function listSessionAttendees(conn: DbOrTx, sessionId: string) {
+    return conn
+      .select({
+        email: user.email,
+        name: user.name,
+      })
+      .from(academyClassEnrollmentAllocation)
+      .innerJoin(user, eq(academyClassEnrollmentAllocation.studentId, user.id))
+      .where(
+        and(
+          eq(academyClassEnrollmentAllocation.sessionId, sessionId),
+          eq(academyClassEnrollmentAllocation.state, "funded"),
+          gt(academyClassEnrollmentAllocation.fundedMarks, 0),
+        ),
+      );
+  }
+
   async function claimMeeting(
     conn: DbOrTx,
     id: string,
@@ -469,6 +522,18 @@ export function createAcademyClassRepo() {
         academyClass,
         tutorName: user.name,
         tutorEmail: user.email,
+        students: sql<{ email: string; name: string }[]>`COALESCE((
+          SELECT jsonb_agg(DISTINCT jsonb_build_object(
+            'email', student_user.email,
+            'name', student_user.name
+          ))
+          FROM ${academyClassEnrollmentAllocation} allocation
+          INNER JOIN ${user} student_user
+            ON student_user.id = allocation.student_id
+          WHERE allocation.session_id = ${academyClassSession.id}
+            AND allocation.state = 'funded'
+            AND allocation.funded_marks > 0
+        ), '[]'::jsonb)`,
       })
       .from(academyClassMeeting)
       .innerJoin(
@@ -728,6 +793,8 @@ export function createAcademyClassRepo() {
     findTutorClassSessionOverlap,
     findRoomClassSessionOverlap,
     listReadyMeetingIds,
+    listMeetingAttendeeSyncCandidates,
+    listSessionAttendees,
     claimMeeting,
     findMeetingAttemptDetails,
     finishMeetingAttempt,

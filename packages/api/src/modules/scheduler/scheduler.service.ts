@@ -36,6 +36,11 @@ export interface SchedulerHandlers {
   onSendNotificationEmail: () => Promise<{ sent: number; failed: number }>;
   onEscalateSupportTickets: () => Promise<{ escalated: number }>;
   onRetryFailedMeetings: () => Promise<{ succeeded: number; failed: number }>;
+  onSyncClassMeetingAttendees?: () => Promise<{
+    checked: number;
+    updated: number;
+    failed: number;
+  }>;
   onClassEnrollmentDueJobs?: () => Promise<{
     expiredCheckouts: number;
     defaultedInstallments: number;
@@ -210,6 +215,19 @@ export function createSchedulerService(
               ...meetingResult,
             });
             return meetingResult;
+          case "sync-class-meeting-attendees":
+            const attendeeSyncResult = handlers.onSyncClassMeetingAttendees
+              ? await handlers.onSyncClassMeetingAttendees()
+              : { checked: 0, updated: 0, failed: 0 };
+            log({
+              level: attendeeSyncResult.failed > 0 ? "warn" : "info",
+              action: "sync_class_meeting_attendees_complete",
+              message: `Checked ${attendeeSyncResult.checked} class sessions, updated ${attendeeSyncResult.updated} Calendar guest lists, ${attendeeSyncResult.failed} failed`,
+              traceId: ctx.traceId,
+              userId: ctx.userId,
+              ...attendeeSyncResult,
+            });
+            return attendeeSyncResult;
           case "escalate-support-tickets":
             const escalateResult = await handlers.onEscalateSupportTickets();
             log({

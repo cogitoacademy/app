@@ -1999,14 +1999,14 @@ describe("createGoogleMeetingProvider academy class events", () => {
       sessionId,
       startAt,
       endAt,
-      { email: "tutor@example.com", name: "Test Tutor" },
+      [{ email: "tutor@example.com", name: "Test Tutor" }],
       { title: "Cogito class retry" },
     );
     const retry = await provider.createAcademyClassEvent!(
       sessionId,
       startAt,
       endAt,
-      { email: "tutor@example.com", name: "Test Tutor" },
+      [{ email: "tutor@example.com", name: "Test Tutor" }],
       { title: "Cogito class retry" },
     );
 
@@ -2142,7 +2142,7 @@ describe("createGoogleMeetingProvider academy class events", () => {
         sessionId,
         startAt,
         endAt,
-        attendee,
+        [attendee],
         {
           title: "Cogito class recreation",
           creationGeneration: 1,
@@ -2163,7 +2163,7 @@ describe("createGoogleMeetingProvider academy class events", () => {
         sessionId,
         startAt,
         endAt,
-        attendee,
+        [attendee],
         nextDetails,
       );
       expect(accepted.status).toBe("failed");
@@ -2171,7 +2171,7 @@ describe("createGoogleMeetingProvider academy class events", () => {
         sessionId,
         startAt,
         endAt,
-        attendee,
+        [attendee],
         nextDetails,
       );
 
@@ -2392,7 +2392,7 @@ describe("createGoogleMeetingProvider academy class events", () => {
       "session-replacement",
       new Date("2035-02-01T10:00:00.000Z"),
       new Date("2035-02-01T11:00:00.000Z"),
-      { email: "new-tutor@example.com", name: "New tutor" },
+      [{ email: "new-tutor@example.com", name: "New tutor" }],
     );
 
     expect(mockCalendarEventsUpdate).toHaveBeenCalledWith(
@@ -2491,7 +2491,7 @@ describe("createGoogleMeetingProvider academy class events", () => {
       "session-oauth",
       startAt,
       endAt,
-      { email: "new-tutor@example.com", name: "New tutor" },
+      [{ email: "new-tutor@example.com", name: "New tutor" }],
     );
 
     expect(select).not.toHaveBeenCalled();
@@ -2506,6 +2506,190 @@ describe("createGoogleMeetingProvider academy class events", () => {
       start: { dateTime: startAt.toISOString() },
       end: { dateTime: endAt.toISOString() },
     });
+  });
+
+  test("class creation includes every attendee and hides the guest list", async () => {
+    mockCalendarEventsInsert.mockReset();
+    mockCalendarEventsInsert.mockImplementationOnce(async () => ({
+      data: {
+        id: "class-attendee-event",
+        conferenceData: {
+          entryPoints: [
+            {
+              entryPointType: "video",
+              uri: "https://meet.google.com/class-attendees",
+            },
+          ],
+        },
+      },
+    }));
+    const provider = createGoogleMeetingProvider(config, {} as never);
+
+    const result = await provider.createAcademyClassEvent!(
+      "session-attendees",
+      new Date("2035-02-01T10:00:00.000Z"),
+      new Date("2035-02-01T11:00:00.000Z"),
+      [
+        { email: "tutor@example.com", name: "Tutor" },
+        { email: "student@example.com", name: "Student" },
+      ],
+      { title: "Class with attendees" },
+    );
+
+    expect(result.status).toBe("created");
+    expect(
+      mockCalendarEventsInsert.mock.calls[0]?.[0]?.requestBody,
+    ).toMatchObject({
+      attendees: [
+        { email: "tutor@example.com", displayName: "Tutor" },
+        { email: "student@example.com", displayName: "Student" },
+      ],
+      guestsCanSeeOtherGuests: false,
+    });
+  });
+
+  test("class attendee sync skips unchanged lists and updates changed lists", async () => {
+    mockCalendarEventsGet.mockReset();
+    mockCalendarEventsUpdate.mockReset();
+    const currentEvent = {
+      id: "class-sync-event",
+      summary: "Class sync",
+      attendees: [
+        { email: "tutor@example.com" },
+        { email: "student@example.com" },
+      ],
+      guestsCanSeeOtherGuests: false,
+      guestsCanInviteOthers: false,
+      start: { dateTime: "2035-02-01T10:00:00.000Z" },
+      end: { dateTime: "2035-02-01T11:00:00.000Z" },
+    };
+    const provider = createGoogleMeetingProvider(config, {} as never);
+
+    mockCalendarEventsGet.mockImplementationOnce(async () => ({
+      data: currentEvent,
+    }));
+    await expect(
+      provider.syncAcademyClassEventAttendees!("class-sync-event", "session", [
+        { email: "TUTOR@example.com" },
+        { email: "student@example.com" },
+      ]),
+    ).resolves.toBe(false);
+    expect(mockCalendarEventsUpdate).not.toHaveBeenCalled();
+
+    mockCalendarEventsGet.mockImplementationOnce(async () => ({
+      data: currentEvent,
+    }));
+    await expect(
+      provider.syncAcademyClassEventAttendees!("class-sync-event", "session", [
+        { email: "tutor@example.com" },
+        { email: "student@example.com" },
+        { email: "new-student@example.com", name: "New student" },
+      ]),
+    ).resolves.toBe(true);
+    expect(mockCalendarEventsUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sendUpdates: "none",
+        requestBody: expect.objectContaining({
+          attendees: [
+            { email: "tutor@example.com" },
+            { email: "student@example.com" },
+            { email: "new-student@example.com", displayName: "New student" },
+          ],
+          guestsCanSeeOtherGuests: false,
+          guestsCanInviteOthers: false,
+        }),
+      }),
+    );
+  });
+
+  test("OAuth class attendee sync skips unchanged events", async () => {
+    const calls: Array<{ method: string; url: string }> = [];
+    globalThis.fetch = mock(async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "https://oauth2.googleapis.com/token")
+        return new Response(
+          JSON.stringify({ access_token: "token", expires_in: 3600 }),
+          { status: 200 },
+        );
+      calls.push({ method: init?.method ?? "GET", url });
+      return new Response(
+        JSON.stringify({
+          id: "oauth-sync-event",
+          attendees: [{ email: "tutor@example.com" }],
+          guestsCanSeeOtherGuests: false,
+          guestsCanInviteOthers: false,
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    const provider = createGoogleMeetingProvider(
+      {
+        authType: "oauth_refresh_token",
+        clientId: "client",
+        clientSecret: "secret",
+        refreshToken: "refresh",
+        calendarId: "primary",
+      },
+      {} as never,
+    );
+
+    await expect(
+      provider.syncAcademyClassEventAttendees!("oauth-sync-event", "session", [
+        { email: "tutor@example.com" },
+      ]),
+    ).resolves.toBe(false);
+    expect(calls).toEqual([
+      {
+        method: "GET",
+        url: "https://www.googleapis.com/calendar/v3/calendars/primary/events/oauth-sync-event",
+      },
+    ]);
+  });
+
+  test("class attendee sync derives the stable event id when none is stored", async () => {
+    mockCalendarEventsGet.mockReset();
+    mockCalendarEventsUpdate.mockReset();
+    mockCalendarEventsGet.mockImplementationOnce(async () => ({
+      data: {
+        id: "derived-event",
+        attendees: [],
+        guestsCanSeeOtherGuests: false,
+        guestsCanInviteOthers: false,
+      },
+    }));
+    const provider = createGoogleMeetingProvider(config, {} as never);
+
+    await provider.syncAcademyClassEventAttendees!(null, "session-derived", [
+      { email: "tutor@example.com" },
+    ]);
+
+    const expected = `cogito${createHash("sha256")
+      .update("academy-class-session:session-derived")
+      .digest("hex")}`;
+    expect(mockCalendarEventsGet).toHaveBeenCalledWith({
+      calendarId: "primary",
+      eventId: expected,
+    });
+  });
+
+  test("class attendee sync logs and rethrows provider failures", async () => {
+    mockCalendarEventsGet.mockReset();
+    mockCalendarEventsGet.mockImplementationOnce(async () => {
+      throw Object.assign(new Error("Provider down"), { code: 503 });
+    });
+    const provider = createGoogleMeetingProvider(config, {} as never);
+
+    await expect(
+      provider.syncAcademyClassEventAttendees!("class-sync-fail", "session", [
+        { email: "tutor@example.com" },
+      ]),
+    ).rejects.toThrow("Provider down");
+
+    expect(
+      logCaptures.some(
+        (entry) => entry.action === "google_meet_class_attendees_failed",
+      ),
+    ).toBe(true);
   });
 });
 
@@ -2757,9 +2941,9 @@ describe("provider focused calendar mutation fallbacks", () => {
       await createGoogleMeetingProvider(
         auth === "oauth" ? oauthConfig : config,
         {} as never,
-      ).updateAcademyClassEvent!("event", "session", start, end, {
-        email: "student@example.test",
-      });
+      ).updateAcademyClassEvent!("event", "session", start, end, [
+        { email: "student@example.test" },
+      ]);
       const body =
         auth === "oauth"
           ? JSON.parse(requests.find((r) => r.method === "PUT")!.body!)

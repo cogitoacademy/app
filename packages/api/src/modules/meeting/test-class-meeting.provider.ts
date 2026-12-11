@@ -11,7 +11,7 @@ export const createTestClassMeetingProvider = (
 ): NonNullable<MeetingPort["createAcademyClassEvent"]> => {
   const attemptedSessions = new Set<string>();
   const eventIds = new Map<string, string>();
-  return async (sessionId, _startAt, _endAt, _attendee, details) => {
+  return async (sessionId, _startAt, _endAt, _attendees, details) => {
     const shouldFailOnce =
       options.failFirstTitlePrefix &&
       details?.title.startsWith(options.failFirstTitlePrefix) &&
