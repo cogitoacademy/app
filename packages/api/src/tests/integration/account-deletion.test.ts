@@ -4,9 +4,14 @@ import { eq } from "drizzle-orm";
 import { auth } from "@cogito-app/auth";
 import { db } from "@cogito-app/db";
 import {
+  academyClass,
+  academyClassEnrollment,
+  booking,
   ledgerEntry,
+  paymentRecord,
   referralChoice,
   referralCode,
+  subjectCategory,
   user,
   wallet,
 } from "@cogito-app/db/schema";
@@ -191,6 +196,128 @@ describe("self-service account deletion", () => {
 
     expect(
       await db.query.user.findFirst({ where: eq(user.email, email) }),
+    ).toBeDefined();
+  });
+
+  test("blocks an account with a booking", async () => {
+    const tutorEmail = newEmail("delete-booking-tutor");
+    await signUpAndSignIn(tutorEmail, "Test1234!", "Booking Tutor");
+    const tutor = await db.query.user.findFirst({
+      where: eq(user.email, tutorEmail),
+    });
+
+    const email = newEmail("delete-booking");
+    const { cookie } = await signUpAndSignIn(email, "Test1234!", "Has Booking");
+    const context = await createTestContext(cookie);
+    const client = createTestClient(context);
+    const userId = context.session!.user.id;
+    const scheduledStartAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const scheduledEndAt = new Date(
+      scheduledStartAt.getTime() + 60 * 60 * 1000,
+    );
+
+    await db.insert(booking).values({
+      type: "solo",
+      modality: "online",
+      tutorId: tutor!.id,
+      proposerId: userId,
+      targetGroupSize: 1,
+      scheduledStartAt,
+      scheduledEndAt,
+      originalMarks: 1,
+    });
+
+    await expect(
+      client.auth.deleteAccount({
+        confirmEmail: email,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(
+      await db.query.user.findFirst({ where: eq(user.id, userId) }),
+    ).toBeDefined();
+  });
+
+  test("blocks an account with a payment record", async () => {
+    const email = newEmail("delete-payment");
+    const { cookie } = await signUpAndSignIn(email, "Test1234!", "Has Payment");
+    const context = await createTestContext(cookie);
+    const client = createTestClient(context);
+    const userId = context.session!.user.id;
+
+    const [studentWallet] = await db
+      .insert(wallet)
+      .values({ userId })
+      .returning();
+    await db.insert(paymentRecord).values({
+      userId,
+      walletId: studentWallet!.id,
+      provider: "stub",
+      providerReference: `test-account-deletion-payment-${userId}`,
+      amountIdr: 1_000,
+      marks: 1,
+    });
+
+    await expect(
+      client.auth.deleteAccount({
+        confirmEmail: email,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(
+      await db.query.user.findFirst({ where: eq(user.id, userId) }),
+    ).toBeDefined();
+  });
+
+  test("blocks an account with an academy class enrollment", async () => {
+    const enrollmentEmail = newEmail("delete-enrollment");
+    const { cookie } = await signUpAndSignIn(
+      enrollmentEmail,
+      "Test1234!",
+      "Has Enrollment",
+    );
+    const context = await createTestContext(cookie);
+    const client = createTestClient(context);
+    const userId = context.session!.user.id;
+
+    const [subject] = await db
+      .select({ id: subjectCategory.id })
+      .from(subjectCategory)
+      .limit(1);
+    if (!subject) throw new Error("Test taxonomy is missing");
+
+    const [academyClassRow] = await db
+      .insert(academyClass)
+      .values({
+        kind: "masterclass",
+        competitionId: subject.id,
+        titleEn: "Account deletion blocker",
+        descriptionEn: "Account deletion blocker fixture",
+        masterclassRateMarks: 1,
+        tutorFeeIdr: 1,
+      })
+      .returning();
+    await db.insert(academyClassEnrollment).values({
+      classId: academyClassRow!.id,
+      studentId: userId,
+      requestKey: `test-account-deletion-enrollment-${userId}`,
+      plan: "masterclass",
+      sessionCount: 1,
+      firstRateMarks: 1,
+      secondRateMarks: null,
+      firstInstallmentMarks: 1,
+      secondInstallmentMarks: 0,
+      totalMarks: 1,
+    });
+
+    await expect(
+      client.auth.deleteAccount({
+        confirmEmail: enrollmentEmail,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(
+      await db.query.user.findFirst({ where: eq(user.id, userId) }),
     ).toBeDefined();
   });
 });
