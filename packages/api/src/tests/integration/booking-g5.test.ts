@@ -17,7 +17,10 @@ import {
   resetDatabase,
   type TestClient,
 } from "../helpers/test-client";
-import { GROUP_SERIES_DISCLAIMER } from "../../shared/constants";
+import {
+  GROUP_SERIES_DISCLAIMER,
+  calculateCancellationFee,
+} from "../../shared/constants";
 
 async function creditWallet(userId: string, amount: number) {
   const { services } = await import("@cogito-app/api/services");
@@ -155,20 +158,22 @@ describe("G5: series session cancellation rules", () => {
     expect(b.disclaimer).toBeNull();
   });
 
-  test("cancel one series session 3h+ before start → allowed, hold released", async () => {
+  test("cancel one series session at least 24h before start → allowed, hold returned less 20%", async () => {
     const sessions = await studentClient.booking.listSessions({ bookingId });
     expect(sessions.length).toBe(3);
 
     const target = sessions.find(
-      (s) => s.scheduledStartAt.getTime() - Date.now() > 2 * 3600_000,
+      (s) => s.scheduledStartAt.getTime() - Date.now() > 24 * 3600_000,
     )!;
     const releasedHold = target.holdAmount;
+    const fee = calculateCancellationFee(releasedHold);
 
     const wBefore = await studentClient.wallet.get({});
     const result = await studentClient.booking.cancelSession({
       sessionId: target.id,
     });
     expect(result.cancelled).toBe(true);
+    expect(result.forfeited).toBe(false);
 
     const [row] = await db
       .select()
@@ -179,14 +184,18 @@ describe("G5: series session cancellation rules", () => {
 
     const wAfter = await studentClient.wallet.get({});
     expect(wAfter.heldBalance).toBe(wBefore.heldBalance - releasedHold);
+    expect(wAfter.totalBalance).toBe(wBefore.totalBalance - fee);
+    expect(wAfter.availableBalance).toBe(
+      wBefore.availableBalance + releasedHold - fee,
+    );
   });
 
-  test("TC-30: cancel a series session inside H-2 → forfeits the session hold", async () => {
+  test("TC-30: cancel a series session inside 24h → forfeits the session hold", async () => {
     const sessions = await studentClient.booking.listSessions({ bookingId });
     const target = sessions.find((s) => s.currentState === "scheduled")!;
     const forfeitedHold = target.holdAmount;
 
-    // nudge the session to be within 2h of start
+    // nudge the session to be within 24h of start
     await db
       .update(bookingSession)
       .set({ scheduledStartAt: new Date(Date.now() + 60 * 60 * 1000) })

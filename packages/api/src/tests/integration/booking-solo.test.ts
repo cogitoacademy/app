@@ -12,6 +12,7 @@ import {
   tutorSessionFee,
 } from "@cogito-app/db/schema";
 
+import { calculateCancellationFee } from "../../shared/constants";
 import {
   createTestContext,
   createTestClient,
@@ -344,7 +345,7 @@ describe("Booking cancel flow", () => {
     slotId = tutorData.slotId;
   });
 
-  test("TC-15: student cancels before H-2 → cancelled + Marks released", async () => {
+  test("TC-15: student cancels at least 24h before start → cancelled + Marks less 20% returned", async () => {
     const start = new Date(Date.now() + 48 * 3600_000).toISOString();
     const end = new Date(Date.now() + 49 * 3600_000).toISOString();
 
@@ -357,6 +358,10 @@ describe("Booking cancel flow", () => {
       timezone: "Asia/Jakarta",
     });
     bookingId = b.id;
+
+    const wBefore = await studentClient.wallet.get({});
+    const fee = calculateCancellationFee(wBefore.heldBalance);
+    expect(fee).toBeGreaterThan(0);
 
     const updated = await studentClient.booking.cancel({
       bookingId,
@@ -371,6 +376,22 @@ describe("Booking cancel flow", () => {
 
     const w = await studentClient.wallet.get({});
     expect(w.heldBalance).toBe(0);
+    expect(w.totalBalance).toBe(wBefore.totalBalance - fee);
+    expect(w.availableBalance).toBe(
+      wBefore.availableBalance + wBefore.heldBalance - fee,
+    );
+
+    const entries = await db
+      .select()
+      .from(ledgerEntry)
+      .where(eq(ledgerEntry.bookingId, bookingId));
+    expect(
+      entries.find(
+        (entry) =>
+          entry.entryType === "deduct" &&
+          entry.eventKey === `booking.${bookingId}.cancel-fee.${b.proposerId}`,
+      )?.amount,
+    ).toBe(fee);
   });
 });
 
@@ -406,7 +427,7 @@ describe("Booking late-cancel penalty flow (TC-late)", () => {
     slotId = tutorData.slotId;
   });
 
-  test("TC-late: student cancels after H-2 → Marks deducted (penalty), not released", async () => {
+  test("TC-late: student cancels inside 24h → Marks deducted (penalty), not released", async () => {
     const start = new Date(Date.now() + 3 * 3600_000).toISOString();
     const end = new Date(Date.now() + 4 * 3600_000).toISOString();
 

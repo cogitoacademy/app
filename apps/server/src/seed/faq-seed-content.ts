@@ -350,10 +350,10 @@ export const FAQ_SEED_ENTRIES: FaqSeedEntry[] = [
     showOnLanding: true,
     questionEn: "What if I need to cancel or reschedule a session?",
     answerEn:
-      "Cancel at least 24 hours before the session and your Marks come back, minus a 20% deduction. Cancellations made less than 24 hours before the session are not returned. Rescheduling follows the same rule.",
+      "Cancel at least 24 hours before the session and your Marks come back, minus a 20% deduction. Cancellations made less than 24 hours before the session are not returned. Rescheduling follows the same 24-hour cutoff without a deduction.",
     questionId: "Bagaimana kalau perlu membatalkan atau mengganti jadwal sesi?",
     answerId:
-      "Pembatalan paling lambat 24 jam sebelum sesi akan mengembalikan Marks, dengan potongan 20%. Pembatalan kurang dari 24 jam sebelum sesi tidak mendapat pengembalian. Ketentuan yang sama berlaku untuk penggantian jadwal.",
+      "Pembatalan paling lambat 24 jam sebelum sesi akan mengembalikan Marks, dengan potongan 20%. Pembatalan kurang dari 24 jam sebelum sesi tidak mendapat pengembalian. Penggantian jadwal mengikuti batas 24 jam yang sama tanpa potongan.",
   },
   {
     category: "payments",

@@ -94,7 +94,7 @@ async function createPublishedTutor(
   return { tutorId, slotId: slot!.id };
 }
 
-describe("U2: student self-service reschedule before H-2 (FR-14/TC-15)", () => {
+describe("U2: student self-service reschedule before the 24h cutoff (FR-14/TC-15)", () => {
   beforeAll(async () => {
     await resetDatabase();
   });
@@ -144,7 +144,7 @@ describe("U2: student self-service reschedule before H-2 (FR-14/TC-15)", () => {
     return b;
   }
 
-  test("U2: student proposes a reschedule pre-H-2 → tutor approves → booking moves", async () => {
+  test("U2: student proposes a reschedule outside 24h → tutor approves → booking moves", async () => {
     const b = await createAcceptedBooking();
 
     // The proposed time must fall inside the tutor's availability window
@@ -185,10 +185,10 @@ describe("U2: student self-service reschedule before H-2 (FR-14/TC-15)", () => {
     expect(row!.scheduledStartAt.getTime()).toBe(newStart.getTime());
   });
 
-  test("U2: post-H-2 student reschedule is rejected", async () => {
+  test("U2: student reschedule inside 24h is rejected", async () => {
     const b = await createAcceptedBooking();
 
-    const tooSoon = new Date(Date.now() + 60 * 60 * 1000); // 1h out < H-2
+    const tooSoon = new Date(Date.now() + 60 * 60 * 1000); // 1h out < 24h
     await expect(
       studentClient.booking.proposeReschedule({
         bookingId: b.id,

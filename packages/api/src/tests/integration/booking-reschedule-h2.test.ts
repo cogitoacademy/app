@@ -106,7 +106,7 @@ async function createPublishedTutor(
   return { tutorId, slotId: slot!.id };
 }
 
-describe("C2: student proposeReschedule blocked within H-2 of the CURRENT session", () => {
+describe("C2: student proposeReschedule blocked within 24h of the CURRENT session", () => {
   beforeAll(async () => {
     await resetDatabase();
   });
@@ -251,7 +251,7 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
   test("C2: student proposing a reschedule for a session 30 min away is rejected", async () => {
     const b1 = await createAcceptedSoloAt(30 * MINUTE);
 
-    // The proposed slot is comfortably beyond H-2 and inside the tutor's
+    // The proposed slot is comfortably beyond 24h and inside the tutor's
     // availability — without the current-session guard this would succeed.
     await expect(
       studentClient.booking.proposeReschedule({
@@ -268,8 +268,8 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
     expect(proposals.length).toBe(0);
   });
 
-  test("C2: a session 6h away passes the current-session guard but the new-slot H-2 rule still applies", async () => {
-    const b2 = await createAcceptedSoloAt(6 * HOUR);
+  test("C2: a session 30h away passes the current-session guard but the new-slot 24h rule still applies", async () => {
+    const b2 = await createAcceptedSoloAt(30 * HOUR);
 
     const tooSoon = proposedSlot(1);
     await expect(
@@ -283,7 +283,9 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
 
     const b = await studentClient.booking.get({ bookingId: b2 });
     expect(b.currentState).toBe("scheduled");
-    expect(b.scheduledStartAt.getTime() - Date.now()).toBeGreaterThan(2 * HOUR);
+    expect(b.scheduledStartAt.getTime() - Date.now()).toBeGreaterThan(
+      24 * HOUR,
+    );
     const proposals = await proposalsFor(b2);
     expect(proposals.length).toBe(0);
   });
@@ -322,7 +324,7 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
 
   test("C2: a series applies the booking-level rule even when rescheduling a later session", async () => {
     const t1 = new Date(Date.now() + 30 * MINUTE);
-    const t2 = new Date(Date.now() + 10 * HOUR);
+    const t2 = new Date(Date.now() + 30 * HOUR);
     const s = await studentClient.booking.createSeries({
       tutorId: seriesTutorId,
       availabilitySlotId: seriesSlotId,
@@ -350,9 +352,9 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
     const later = sessions[1]!;
 
     // The later session is far from now; only the booking-level
-    // b.scheduledStartAt (30 min away) is inside H-2.
+    // b.scheduledStartAt (30 min away) is inside 24h.
     expect(later.scheduledStartAt.getTime() - Date.now()).toBeGreaterThan(
-      2 * HOUR,
+      24 * HOUR,
     );
     await expect(
       studentClient.booking.proposeReschedule({
@@ -397,8 +399,8 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
     );
   });
 
-  test("C2 regression: overlap with another booking is still rejected for a 6h-away session", async () => {
-    const bTarget = await createAcceptedSoloAt(12 * HOUR);
+  test("C2 regression: overlap with another booking is still rejected outside 24h", async () => {
+    const bTarget = await createAcceptedSoloAt(36 * HOUR);
     const bOther = await createAcceptedSoloAt(48 * HOUR);
 
     const [other] = await db
@@ -418,8 +420,8 @@ describe("C2: student proposeReschedule blocked within H-2 of the CURRENT sessio
     ).rejects.toThrow(/conflict/i);
   });
 
-  test("C2 regression: availability is still enforced for a 6h-away session", async () => {
-    const bTarget = await createAcceptedSoloAt(20 * HOUR);
+  test("C2 regression: availability is still enforced outside 24h", async () => {
+    const bTarget = await createAcceptedSoloAt(60 * HOUR);
 
     // A slot that belongs to a different tutor is not found for this tutor,
     // so the proposal is rejected on availability.

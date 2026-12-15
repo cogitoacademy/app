@@ -484,13 +484,13 @@ describe("Scheduler: group deadline repricing (FR-16/TC-18)", () => {
       state: BOOKING_STATE.AWAITING_RECONFIRMATION,
     });
 
-    // Push the session beyond the H-2 cutoff so the mid-cycle withdrawal is
-    // pre-H2 (regression to reconfirmation, not late-cancel).
+    // Push the session beyond the 24-hour cutoff so the mid-cycle withdrawal
+    // is early (regression to reconfirmation, not late-cancel).
     await db
       .update(booking)
       .set({
-        scheduledStartAt: new Date(Date.now() + 6 * 3600_000),
-        scheduledEndAt: new Date(Date.now() + 7 * 3600_000),
+        scheduledStartAt: new Date(Date.now() + 30 * 3600_000),
+        scheduledEndAt: new Date(Date.now() + 31 * 3600_000),
       })
       .where(eq(booking.id, seeded.id));
 
@@ -556,15 +556,15 @@ describe("Scheduler: group deadline repricing (FR-16/TC-18)", () => {
       attendanceState: "present",
     });
 
-    // Student A withdraws pre-H2 (the seeded session starts 1h out, which
-    // would count as a late withdrawal — push it beyond the 2h cutoff first):
-    // the group reprices to 2 students (not 3 — the tutor row must be
-    // excluded).
+    // Student A withdraws outside 24h (the seeded session starts 1h out,
+    // which would count as a late withdrawal — push it beyond the 24-hour
+    // cutoff first): the group reprices to 2 students (not 3 — the tutor row
+    // must be excluded).
     await db
       .update(booking)
       .set({
-        scheduledStartAt: new Date(Date.now() + 6 * 3600_000),
-        scheduledEndAt: new Date(Date.now() + 7 * 3600_000),
+        scheduledStartAt: new Date(Date.now() + 30 * 3600_000),
+        scheduledEndAt: new Date(Date.now() + 31 * 3600_000),
       })
       .where(eq(booking.id, seeded.id));
     await services.booking.withdraw(a.id, seeded.id, "schedule conflict");

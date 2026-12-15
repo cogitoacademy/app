@@ -177,8 +177,8 @@ describe("H3: relocateRoom transitions AWAITING_ADMIN_ROOM_APPROVAL → SCHEDULE
   });
 
   test("relocate from awaiting_admin_room_approval → booking becomes SCHEDULED with deadline = scheduledEnd + grace", async () => {
-    const startISO = new Date(Date.now() + 24 * 3600_000).toISOString();
-    const endISO = new Date(Date.now() + 25 * 3600_000).toISOString();
+    const startISO = new Date(Date.now() + 30 * 3600_000).toISOString();
+    const endISO = new Date(Date.now() + 31 * 3600_000).toISOString();
     const proposedStartISO = new Date(Date.now() + 48 * 3600_000).toISOString();
     const proposedEndISO = new Date(Date.now() + 49 * 3600_000).toISOString();
 
