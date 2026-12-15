@@ -6,7 +6,16 @@ export const KNOWLEDGE_BANK_THRESHOLD = 35;
 
 export const RESPONSE_WINDOW_MS = 12 * 60 * 60 * 1000;
 export const OFFLINE_SCHEDULED_GRACE_MS = 2 * 60 * 60 * 1000;
-export const LATE_CANCEL_THRESHOLD_MS = 2 * 60 * 60 * 1000;
+export const LATE_CANCEL_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+export const CANCELLATION_FEE_BPS = 2000;
+
+/** Rounds a 20% cancellation fee to the nearest positive Mark. */
+export function calculateCancellationFee(marks: number): number {
+  if (!Number.isSafeInteger(marks) || marks <= 0) return 0;
+  return Number(
+    (BigInt(marks) * BigInt(CANCELLATION_FEE_BPS) + 5000n) / 10000n,
+  );
+}
 export const LATENESS_TOLERANCE_MS = 15 * 60 * 1000;
 export const WIB_UTC_OFFSET_HOURS = 7;
 export const SUPPORT_SLA_BUSINESS_MINUTES = 30;
@@ -21,7 +30,7 @@ export const MAX_SERIES_SESSIONS = 4;
 export const SESSION_DURATION_MINUTES = 90;
 export const SESSION_DURATION_MS = SESSION_DURATION_MINUTES * 60 * 1000;
 export const GROUP_SERIES_DISCLAIMER =
-  "This is a full-series commitment. Once confirmed, you cannot opt out of this series. Individual sessions missed after the H-2 cutoff are non-refundable. By proceeding, you confirm you are available for all listed dates and times.";
+  "This is a full-series commitment. Once confirmed, you cannot opt out of this series. Individual sessions cancelled less than 24 hours before start are non-refundable. By proceeding, you confirm you are available for all listed dates and times.";
 export const DEFAULT_SOLO_PRICE = 42;
 
 export const DEFAULT_PAGE_LIMIT = 20;

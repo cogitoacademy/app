@@ -607,12 +607,12 @@ Important current timing rules include:
 - participant confirmation and reconfirmation window: generally 12 hours, capped at session start;
 - offline room approval window: generally 12 hours, capped at session start;
 - reschedule proposal expiration: 24 hours;
-- student self-service cancellation or reschedule: before H-2, meaning at least 2 hours before the relevant start;
-- post-H-2 issues: support or admin review rather than normal student self-service cancellation;
+- student self-service cancellation or reschedule: cutoff is 24 hours before start; cancellation at least 24 hours before start returns held Marks minus a rounded 20% fee, cancellation inside 24 hours forfeits all held Marks, and reschedule requires at least 24 hours with no fee;
+- post-cutoff issues: support or admin review for exceptions and no-shows;
 - participant no-show: evaluated after 15 minutes from session start;
 - meeting retry interval: 5 minutes, up to 3 attempts.
 
-The product must explain that H-2 is a cutoff and not a guarantee that a late cancellation will be refunded.
+The product must explain the 24-hour cutoff and exact Marks outcome before cancellation confirmation.
 
 ### 6.8 Reschedule negotiation
 
@@ -626,7 +626,7 @@ The tutor or booking proposer can propose a different time in eligible pre-termi
 - The original schedule remains authoritative until unanimous acceptance.
 - A rejected proposal preserves the original schedule.
 - A proposal expires after 24 hours.
-- The new slot must still satisfy overlap and H-2 rules applicable to the actor and booking.
+- The new slot must still satisfy overlap and 24-hour rules applicable to the actor and booking.
 
 ### 6.9 Online and offline branches
 
@@ -787,7 +787,7 @@ Support operations can handle:
 - participant no-show;
 - meeting failure;
 - room failure;
-- booking cancellation after H-2;
+- booking cancellation inside 24 hours;
 - payment or wallet corrections;
 - safety or contact concerns;
 - profile or proof-link concerns.
@@ -1120,8 +1120,8 @@ Any external explanation of Cogito should preserve these constraints:
 - A booking is not confirmed merely because a student submitted a request.
 - A Google Meet creation failure can trigger retry or manual recovery.
 - An offline booking is not fully scheduled until room operations confirm a room.
-- H-2 is the normal student self-service cutoff.
-- A late cancellation may forfeit held Marks.
+- The 24-hour cutoff governs private-session cancellation and reschedule; cancellation at least 24 hours before start returns held Marks minus a rounded 20% fee, while cancellation inside 24 hours forfeits all held Marks.
+- Rescheduling requires at least 24 hours before the current and new session and does not charge a fee.
 - Group and series bookings have participant-confirmation and reconfirmation rules.
 - Group-series participants commit to the full series after confirmation under the normal rules.
 - Student Marks are not a direct payout or peer-to-peer transfer system.

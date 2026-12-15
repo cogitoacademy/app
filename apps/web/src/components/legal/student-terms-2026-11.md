@@ -96,7 +96,7 @@ Syarat dan Ketentuan ini (selanjutnya disebut "Ketentuan") mengatur penggunaan P
 
 (5) Untuk Sesi berkelompok, apabila jumlah peserta yang mengonfirmasi berkurang, harga per Siswa dihitung ulang dan setiap peserta wajib mengonfirmasi ulang. Sesi berkelompok dengan kurang dari 2 (dua) peserta yang mengonfirmasi dapat kedaluwarsa.
 
-(6) Perubahan jadwal Sesi berlaku hanya apabila disetujui oleh Tutor dan seluruh peserta dalam waktu 24 (dua puluh empat) jam sejak diusulkan. Siswa dapat mengusulkan perubahan jadwal paling lambat 2 (dua) jam sebelum Sesi dimulai.
+(6) Perubahan jadwal Sesi berlaku hanya apabila disetujui oleh Tutor dan seluruh peserta dalam waktu 24 (dua puluh empat) jam sejak diusulkan. Siswa dapat mengusulkan perubahan jadwal paling lambat 24 (dua puluh empat) jam sebelum Sesi dimulai, tanpa potongan biaya pembatalan.
 
 (7) Untuk kelas kohort, Anda dapat memilih paket penuh, paket setengah yang dibayar dalam 2 (dua) tahap, atau Sesi tunggal. _Masterclass_ terdiri atas 1 (satu) Sesi. Paket yang telah dipilih tidak dapat diubah.
 
@@ -112,9 +112,9 @@ Syarat dan Ketentuan ini (selanjutnya disebut "Ketentuan") mengatur penggunaan P
 
 (1) Pembayaran kepada Perusahaan tidak dapat dikembalikan dalam bentuk uang, kecuali dalam hal kesalahan pemrosesan pembayaran, seperti pembayaran ganda, sepanjang Marks dari pembayaran tersebut belum digunakan. Selain hal tersebut, setiap pengembalian dilakukan dalam bentuk Marks ke Akun Anda.
 
-(2) Untuk kelas sesuai permintaan, Anda dapat membatalkan pemesanan melalui Platform paling lambat 2 (dua) jam sebelum Sesi dimulai, dan seluruh Marks yang ditahan dikembalikan.
+(2) Untuk kelas sesuai permintaan, Anda dapat membatalkan pemesanan melalui Platform paling lambat 24 (dua puluh empat) jam sebelum Sesi dimulai, dan Marks yang ditahan dikembalikan setelah dikurangi biaya pembatalan sebesar 20% (dua puluh persen) yang dibulatkan.
 
-(3) Pembatalan kelas sesuai permintaan kurang dari 2 (dua) jam sebelum Sesi dimulai dicatat sebagai pembatalan terlambat, dan Marks yang ditahan tidak dikembalikan. Setelah Sesi dimulai, pemesanan tidak dapat dibatalkan.
+(3) Pembatalan kelas sesuai permintaan kurang dari 24 (dua puluh empat) jam sebelum Sesi dimulai dicatat sebagai pembatalan terlambat, dan Marks yang ditahan tidak dikembalikan. Setelah Sesi dimulai, pemesanan tidak dapat dibatalkan.
 
 (4) Setiap pembatalan wajib disertai alasan tertulis, yang disimpan dalam riwayat pemesanan dan disampaikan kepada Tutor.
 
@@ -378,7 +378,7 @@ These Terms and Conditions ("Terms") govern a Student's use of the Platform and 
 
 (5) For group Sessions, if the number of confirmed participants falls, the price per Student is recalculated and every participant must reconfirm. A group Session with fewer than 2 (two) confirmed participants may expire.
 
-(6) A Session time change takes effect only if the Tutor and every participant accept it within 24 (twenty-four) hours of the proposal. Students may propose a new time up to 2 (two) hours before the Session starts.
+(6) A Session time change takes effect only if the Tutor and every participant accept it within 24 (twenty-four) hours of the proposal. Students may propose a new time up to 24 (twenty-four) hours before the Session starts, without a cancellation fee.
 
 (7) For cohort classes, you may choose a full plan, a half plan paid in 2 (two) instalments, or a single Session. A masterclass consists of 1 (one) Session. A plan cannot be changed once chosen.
 
@@ -394,9 +394,9 @@ These Terms and Conditions ("Terms") govern a Student's use of the Platform and 
 
 (1) Payments to the Company cannot be refunded as money, except for a payment processing error, such as a double payment, where the Marks from that payment have not been used. Otherwise, every return is made in Marks to your Account.
 
-(2) For on-demand classes, you may cancel a booking on the Platform up to 2 (two) hours before the Session starts, and all held Marks are returned.
+(2) For on-demand classes, you may cancel a booking on the Platform up to 24 (twenty-four) hours before the Session starts, and the held Marks are returned less a cancellation fee of 20% (twenty percent), rounded.
 
-(3) Cancelling an on-demand booking less than 2 (two) hours before the Session starts is recorded as a late cancellation, and the held Marks are not returned. Once the Session has started, the booking cannot be cancelled.
+(3) Cancelling an on-demand booking less than 24 (twenty-four) hours before the Session starts is recorded as a late cancellation, and the held Marks are not returned. Once the Session has started, the booking cannot be cancelled.
 
 (4) Every cancellation needs a written reason, which is kept in the booking history and shared with the Tutor.
 

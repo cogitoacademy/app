@@ -22,6 +22,7 @@ import {
   RESPONSE_WINDOW_MS,
   OFFLINE_SCHEDULED_GRACE_MS,
   LATE_CANCEL_THRESHOLD_MS,
+  calculateCancellationFee,
   LATENESS_TOLERANCE_MS,
   MIN_GROUP_HEADCOUNT,
   MIN_SERIES_SESSIONS,
@@ -1587,8 +1588,7 @@ export function createBookingService(deps: {
       }
 
       if (isLate) {
-        // PRD penalty: cancelling after H-2 forfeits the held Marks instead of
-        // releasing them.
+        // Cancelling inside the 24-hour cutoff forfeits the held Marks.
         const participants = await repo.findConfirmedParticipants(
           tx,
           bookingId,
@@ -1612,12 +1612,51 @@ export function createBookingService(deps: {
           await repo.updateParticipantState(tx, p.id, { heldAmount: 0 });
         }
       } else {
-        await releaseAllParticipantHolds(
+        // Cancelling at least 24 hours before start returns the held Marks
+        // minus a rounded 20% cancellation fee.
+        const participants = await repo.findConfirmedParticipants(
           tx,
           bookingId,
-          `Booking ${toState}: ${cancellationReason}`,
-          ACTOR_TYPE.STUDENT,
         );
+        for (const p of participants) {
+          if (p.heldAmount > 0) {
+            // eslint-disable-next-line no-await-in-loop
+            const w = await wallet.getByUserId(tx, p.userId);
+            if (w) {
+              const fee = calculateCancellationFee(p.heldAmount);
+              const released = p.heldAmount - fee;
+              if (fee > 0) {
+                // eslint-disable-next-line no-await-in-loop
+                await wallet.deduct(tx, {
+                  walletId: w.id,
+                  amount: fee,
+                  eventKey: `booking.${bookingId}.cancel-fee.${p.userId}`,
+                  sourceReference: bookingId,
+                  bookingId,
+                  actorType: ACTOR_TYPE.STUDENT,
+                  reason: "Cancellation fee (20%)",
+                });
+              }
+              // eslint-disable-next-line no-await-in-loop
+              await wallet.release(tx, {
+                walletId: w.id,
+                amount: released,
+                eventKey: `booking.${bookingId}.release.${p.userId}`,
+                sourceReference: bookingId,
+                bookingId,
+                actorType: ACTOR_TYPE.STUDENT,
+                reason: `Booking ${toState}: ${cancellationReason}`,
+              });
+            }
+          }
+          // eslint-disable-next-line no-await-in-loop
+          await repo.updateParticipantState(tx, p.id, {
+            confirmationState: CONFIRMATION_STATE.WITHDRAWN_PRE_H2,
+            withdrawnAt: new Date(),
+            withdrawnReason: `Booking ${toState}: ${cancellationReason}`,
+            heldAmount: 0,
+          });
+        }
       }
 
       await repo.updateBookingHoldAmount(tx, bookingId, 0);
@@ -2855,8 +2894,7 @@ export function createBookingService(deps: {
         const w = await wallet.getByUserId(tx, participant.userId);
         if (!w) throw new BookingNotFoundError(participant.userId);
         if (isLate) {
-          // PRD penalty (TC-30): cancelling after H-2 forfeits the session
-          // hold instead of releasing it.
+          // Cancelling inside the 24-hour cutoff forfeits the session hold.
           await wallet.deduct(tx, {
             walletId: w.id,
             amount: effective,
@@ -2867,9 +2905,22 @@ export function createBookingService(deps: {
             reason: "Session cancelled after cancellation deadline (forfeit)",
           });
         } else {
+          const fee = calculateCancellationFee(effective);
+          const released = effective - fee;
+          if (fee > 0) {
+            await wallet.deduct(tx, {
+              walletId: w.id,
+              amount: fee,
+              eventKey: `booking.${b.id}.session.${session.id}.cancel-fee`,
+              sourceReference: b.id,
+              bookingId: b.id,
+              actorType: ACTOR_TYPE.STUDENT,
+              reason: "Series session cancellation fee (20%)",
+            });
+          }
           await wallet.release(tx, {
             walletId: w.id,
-            amount: effective,
+            amount: released,
             eventKey: `booking.${b.id}.session.${session.id}.cancel`,
             sourceReference: b.id,
             bookingId: b.id,
@@ -3290,27 +3341,27 @@ export function createBookingService(deps: {
         );
       }
       if (userId !== b.tutorId) {
-        // C2: the current session must also still be beyond H-2 — a student
-        // close to class cannot bypass the late-cancel penalty by proposing a
-        // reschedule to a slot ≥2h out (mirror the cancel() guard).
+        // C2: the current session must still be at least 24 hours away — a
+        // student close to class cannot bypass the late-cancel penalty by
+        // proposing a reschedule to a later slot (mirror the cancel() guard).
         if (
-          b.scheduledStartAt.getTime() - Date.now() <=
+          b.scheduledStartAt.getTime() - Date.now() <
           LATE_CANCEL_THRESHOLD_MS
         ) {
           throw new BookingNotEditableError(
             bookingId,
-            "Booking can no longer be rescheduled within 2 hours of the current session (H-2)",
+            "Booking can no longer be rescheduled within 24 hours of the current session (H-24)",
           );
         }
         // U2 (FR-14 TC-15): student-initiated reschedules are only allowed
-        // before H-2 — the new session must start at least 2 hours out.
+        // before the 24-hour cutoff — the new session must start at least 24 hours out.
         if (
           session.scheduledStartAt.getTime() <
           Date.now() + LATE_CANCEL_THRESHOLD_MS
         ) {
           throw new BookingNotEditableError(
             bookingId,
-            "Reschedule must be at least 2 hours before the new session start (H-2)",
+            "Reschedule must be at least 24 hours before the new session start (H-24)",
           );
         }
         const slot = availabilitySlotId
@@ -4241,7 +4292,7 @@ export function createBookingService(deps: {
         }
         return { reconfirmed: true };
       } else {
-        // PRD: declining the repriced rate is treated like a pre-H-2
+        // PRD: declining the repriced rate is treated like a pre-cutoff
         // withdrawal — the participant's hold is released, the headcount is
         // decremented, and the group is repriced for the remaining headcount
         // (or cancelled when too few participants remain).
@@ -4356,7 +4407,7 @@ export function createBookingService(deps: {
         const participantWallet = await wallet.getByUserId(tx, userId);
         if (!participantWallet) throw new BookingNotFoundError(userId);
         if (isLate) {
-          // PRD penalty: withdrawing after H-2 forfeits the held Marks.
+          // Withdrawing inside the 24-hour cutoff forfeits the held Marks.
           await wallet.deduct(tx, {
             walletId: participantWallet.id,
             amount: participant.heldAmount,
@@ -4367,9 +4418,22 @@ export function createBookingService(deps: {
             reason: "Late withdrawal penalty",
           });
         } else {
+          const fee = calculateCancellationFee(participant.heldAmount);
+          const released = participant.heldAmount - fee;
+          if (fee > 0) {
+            await wallet.deduct(tx, {
+              walletId: participantWallet.id,
+              amount: fee,
+              eventKey: `booking.${bookingId}.withdraw-fee.${userId}`,
+              sourceReference: bookingId,
+              bookingId,
+              actorType: ACTOR_TYPE.STUDENT,
+              reason: "Withdrawal cancellation fee (20%)",
+            });
+          }
           await wallet.release(tx, {
             walletId: participantWallet.id,
-            amount: participant.heldAmount,
+            amount: released,
             eventKey: `booking.${bookingId}.withdraw.${userId}`,
             sourceReference: bookingId,
             bookingId,
@@ -4443,7 +4507,7 @@ export function createBookingService(deps: {
           b.type === BOOKING_TYPE.GROUP &&
           regressableStates.has(currentState)
         ) {
-          // PRD DL-13: a confirmed group participant withdrawing before H-2
+          // PRD DL-13: a confirmed group participant withdrawing before the 24-hour cutoff
           // triggers repricing + reconfirmation — the booking is NOT cancelled.
           // Any live meeting link is cancelled until the group re-confirms.
           // The provider call happens AFTER the transaction commits (R3).
@@ -4472,7 +4536,7 @@ export function createBookingService(deps: {
             {
               actorId: userId,
               actorType: ACTOR_TYPE.STUDENT,
-              reason: "Participant withdrew before H-2",
+              reason: "Participant withdrew before the 24-hour cutoff",
             },
           );
 
