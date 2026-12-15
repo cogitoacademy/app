@@ -208,6 +208,7 @@ Uses Card + Field + Input + Button pattern with Divider for OAuth options.
 10. Reference selia.earth docs for component API details
 11. **Docs follow code — always.** Every PR that changes behavior must update the affected docs in the same PR: `docs/CONTEXT.md` (architecture, modules, known bugs, plans table), `docs/API-REFERENCE.md` (endpoints, inputs, outputs), `docs/MODULE-REFERENCE.md` (services, event keys, business rules), `docs/RUNBOOK.md` (ops/env), and the relevant plan in `docs/plans/active/` (keep statuses accurate; completed one-shot plans are deleted on merge — the PR + CONTEXT are the record). A PR whose docs are stale is not done.
 12. **RPC facts to remember:** HTTP paths are the oRPC procedure keys with slashes (`/rpc/auth/getProfile`), NOT dotted names; request bodies must be wrapped in the `{"json": <input>}` envelope; responses come back as `{"json": <data>, "meta": [...]}`.
+13. **Test locally before pushing — always.** Before pushing any branch or opening/updating a PR, run the affected local unit, integration, and type checks against the local Docker test database, and make sure they all pass. Do not push or create a PR with failing or unrun tests; if an environment blocker prevents local testing, report it explicitly instead of pushing.
 
 ## Pre-release scope
 

@@ -310,7 +310,8 @@ describe("G4: group repricing on headcount change", () => {
       .select()
       .from(wallet)
       .where(eq(wallet.userId, proposerId));
-    expect(proposerWallet!.totalBalance).toBe(200);
+    // 20 held → 4 cancellation fee (20%) + 16 returned.
+    expect(proposerWallet!.totalBalance).toBe(200 - 4);
     expect(proposerWallet!.heldBalance).toBe(0);
 
     const b = await i1Client.booking.get({ bookingId });

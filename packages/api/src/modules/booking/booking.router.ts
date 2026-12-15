@@ -135,7 +135,7 @@ export function createBookingRouter(handler: BookingHandler) {
         tags: ["Bookings"],
         summary: "Cancel series session",
         description:
-          "Student cancels an individual series session more than 2h before start",
+          "Student cancels an individual series session before start; at least 24h before start returns the hold less 20%",
       })
       .input(cancelSessionInput)
       .handler(handler.cancelSession),
@@ -287,7 +287,7 @@ export function createBookingRouter(handler: BookingHandler) {
         tags: ["Bookings"],
         summary: "Withdraw from booking",
         description:
-          "Participant withdraws; pre-H2 releases held Marks, post-H2 late-cancel",
+          "Participant withdraws before start; at least 24h before start returns held Marks less 20%, inside 24h forfeits them",
       })
       .input(withdrawInput)
       .handler(handler.withdraw),

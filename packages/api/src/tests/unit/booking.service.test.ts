@@ -2052,7 +2052,7 @@ describe("BookingService", () => {
       expect(meeting.cancelEvent).not.toHaveBeenCalled();
     });
 
-    test("cancels booking and releases holds (non-late)", async () => {
+    test("cancels booking at least 24h before start and returns holds minus 20%", async () => {
       const booking = makeBooking({
         scheduledStartAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
       });
@@ -2072,10 +2072,17 @@ describe("BookingService", () => {
 
       await service.cancel("student1", "b1", "changed mind");
 
+      expect(wallet.deduct).toHaveBeenCalledTimes(1);
+      expect(wallet.deduct.mock.calls[0][1]).toMatchObject({
+        walletId: "w1",
+        amount: 8,
+        eventKey: "booking.b1.cancel-fee.student1",
+        reason: "Cancellation fee (20%)",
+      });
       expect(wallet.release).toHaveBeenCalledTimes(1);
       expect(wallet.release.mock.calls[0][1]).toMatchObject({
         walletId: "w1",
-        amount: 42,
+        amount: 34,
         reason: "Booking cancelled: changed mind",
       });
       expect(repo.updateBookingHoldAmount).toHaveBeenCalledWith(
@@ -5148,12 +5155,18 @@ describe("BookingService", () => {
 
       await service.withdraw("student1", "b1", "sick");
 
+      expect(wallet.deduct).toHaveBeenCalledTimes(1);
+      expect(wallet.deduct.mock.calls[0][1]).toMatchObject({
+        amount: 8,
+        eventKey: "booking.b1.withdraw-fee.student1",
+        reason: "Withdrawal cancellation fee (20%)",
+      });
       expect(wallet.release).toHaveBeenCalledTimes(1);
-      expect(wallet.release.mock.calls[0][1].amount).toBe(42);
+      expect(wallet.release.mock.calls[0][1].amount).toBe(34);
       expect(repo.updateParticipantState).toHaveBeenCalledTimes(1);
     });
 
-    test("withdraws after H-2 and deducts held marks (late withdrawal penalty)", async () => {
+    test("withdraws inside 24h and deducts held marks (late withdrawal penalty)", async () => {
       const booking = makeBooking({
         currentState: "awaiting_participant_confirmation",
         scheduledStartAt: new Date(Date.now() + 1 * 60 * 60 * 1000),
@@ -5801,7 +5814,7 @@ describe("BookingService", () => {
       expect(repo.insertRescheduleProposal).toHaveBeenCalledTimes(1);
     });
 
-    test("blocks a student reschedule when the current session is within H-2", async () => {
+    test("blocks a student reschedule when the current session is within 24h", async () => {
       const { service, repo } = createService({
         repo: {
           findBookingById: mock(async () =>
@@ -5821,12 +5834,12 @@ describe("BookingService", () => {
           new Date(start.getTime() + 90 * 60 * 1000),
         ),
       ).rejects.toThrow(
-        "Booking can no longer be rescheduled within 2 hours of the current session (H-2)",
+        "Booking can no longer be rescheduled within 24 hours of the current session (H-24)",
       );
       expect(repo.findAvailabilityWindowContaining).not.toHaveBeenCalled();
     });
 
-    test("blocks a student reschedule when the new session is within H-2", async () => {
+    test("blocks a student reschedule when the new session is within 24h", async () => {
       const { service, repo } = createService({
         repo: {
           findBookingById: mock(async () => makeBooking()),
@@ -5842,7 +5855,7 @@ describe("BookingService", () => {
           new Date(start.getTime() + 90 * 60 * 1000),
         ),
       ).rejects.toThrow(
-        "Reschedule must be at least 2 hours before the new session start (H-2)",
+        "Reschedule must be at least 24 hours before the new session start (H-24)",
       );
       expect(repo.findAvailabilityWindowContaining).not.toHaveBeenCalled();
     });
@@ -8425,7 +8438,7 @@ describe("BookingService", () => {
       expect(repo.cancelSession).not.toHaveBeenCalled();
     });
 
-    test("cancels a solo series session before H-2 and releases its hold", async () => {
+    test("cancels a solo series session at least 24h out and returns its hold minus 20%", async () => {
       const booking = makeBooking({
         type: "series",
         targetGroupSize: 1,
@@ -8457,9 +8470,15 @@ describe("BookingService", () => {
         sessionId: "s1",
         forfeited: false,
       });
+      expect(wallet.deduct).toHaveBeenCalledTimes(1);
+      expect(wallet.deduct.mock.calls[0][1]).toMatchObject({
+        amount: 8,
+        eventKey: "booking.b1.session.s1.cancel-fee",
+        reason: "Series session cancellation fee (20%)",
+      });
       expect(wallet.release).toHaveBeenCalledTimes(1);
       expect(wallet.release.mock.calls[0][1]).toMatchObject({
-        amount: 42,
+        amount: 34,
         reason: "Series session cancelled",
       });
       expect(repo.updateParticipantState).toHaveBeenCalledWith(
@@ -8524,7 +8543,7 @@ describe("BookingService", () => {
       expect(repo.cancelSession).not.toHaveBeenCalled();
     });
 
-    test("TC-30: cancelling a session within 2h of start forfeits the session hold", async () => {
+    test("TC-30: cancelling a session within 24h of start forfeits the session hold", async () => {
       const booking = makeBooking({
         type: "series",
         targetGroupSize: 1,

@@ -199,8 +199,8 @@ describe("M4: student cancelSession caps release at participant.heldAmount", () 
       .limit(1);
     const heldBefore = wBefore[0]!.heldBalance; // 20 (booking) + 44 (other) = 64
 
-    // Student cancels session 2 pre-H2 → releases at most the participant's
-    // remaining held amount (20), NOT session.holdAmount (44).
+    // Student cancels session 2 at least 24h out → the capped held amount
+    // (20, NOT session.holdAmount 44) is returned less the 20% fee (4).
     await studentClient.booking.cancelSession({ sessionId: s2!.id });
 
     const wAfter = await db
@@ -208,8 +208,9 @@ describe("M4: student cancelSession caps release at participant.heldAmount", () 
       .from(wallet)
       .where(eq(wallet.userId, studentId))
       .limit(1);
-    // Only 20 released; the other booking's 44 hold is untouched.
+    // Only 20 leaves the hold; the other booking's 44 hold is untouched.
     expect(wAfter[0]!.heldBalance).toBe(heldBefore - 20);
+    expect(wAfter[0]!.totalBalance).toBe(wBefore[0]!.totalBalance - 4);
 
     const [pAfter] = await db
       .select()

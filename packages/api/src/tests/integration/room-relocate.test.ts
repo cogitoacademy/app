@@ -25,6 +25,7 @@ import {
   OFFLINE_SCHEDULED_GRACE_MS,
 } from "../../shared/constants";
 import { BOOKING_STATE } from "../../modules/booking/booking-state.types";
+import { HOUR_MS, outsideCancellationCutoff } from "../helpers/scheduling";
 
 async function creditWallet(userId: string, amount: number) {
   const w = await services.wallet.getOrCreate(userId);
@@ -177,10 +178,14 @@ describe("H3: relocateRoom transitions AWAITING_ADMIN_ROOM_APPROVAL → SCHEDULE
   });
 
   test("relocate from awaiting_admin_room_approval → booking becomes SCHEDULED with deadline = scheduledEnd + grace", async () => {
-    const startISO = new Date(Date.now() + 24 * 3600_000).toISOString();
-    const endISO = new Date(Date.now() + 25 * 3600_000).toISOString();
-    const proposedStartISO = new Date(Date.now() + 48 * 3600_000).toISOString();
-    const proposedEndISO = new Date(Date.now() + 49 * 3600_000).toISOString();
+    const start = outsideCancellationCutoff(6);
+    const proposedStart = outsideCancellationCutoff(24);
+    const startISO = start.toISOString();
+    const endISO = new Date(start.getTime() + HOUR_MS).toISOString();
+    const proposedStartISO = proposedStart.toISOString();
+    const proposedEndISO = new Date(
+      proposedStart.getTime() + HOUR_MS,
+    ).toISOString();
 
     const created = await studentClient.booking.createSolo({
       tutorId,

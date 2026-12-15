@@ -71,6 +71,10 @@ import { Text } from "@cogito-app/ui/components/selia/text";
 import { Textarea } from "@cogito-app/ui/components/selia/textarea";
 import { toastManager } from "@cogito-app/ui/components/selia/toast";
 
+import {
+  LATE_CANCEL_THRESHOLD_MS,
+  calculateCancellationFee,
+} from "@cogito-app/api/shared/constants";
 import { CogitoMarks } from "@/components/cogito-marks";
 import { EmptyState } from "@/components/empty-state";
 import Loader from "@/components/loader";
@@ -495,6 +499,33 @@ export function BookingDetailPage({
     complete.isPending ||
     meetingLinkPending;
   const confirmationPending = cancel.isPending;
+  const cancellationParticipants = booking.participants.filter(
+    (participant) =>
+      participant.role !== "tutor" &&
+      (participant.confirmationState === "confirmed" ||
+        participant.confirmationState === "reconfirmed") &&
+      participant.heldAmount > 0,
+  );
+  const cancellationHeldMarks =
+    cancellationParticipants.length > 0
+      ? cancellationParticipants.reduce(
+          (sum, participant) => sum + participant.heldAmount,
+          0,
+        )
+      : booking.holdAmount;
+  const cancellationIsLate =
+    new Date(booking.scheduledStartAt).getTime() - now <
+    LATE_CANCEL_THRESHOLD_MS;
+  const cancellationFee = cancellationIsLate
+    ? cancellationHeldMarks
+    : cancellationParticipants.length > 0
+      ? cancellationParticipants.reduce(
+          (sum, participant) =>
+            sum + calculateCancellationFee(participant.heldAmount),
+          0,
+        )
+      : calculateCancellationFee(cancellationHeldMarks);
+  const cancellationReturn = cancellationHeldMarks - cancellationFee;
   const canProposeReschedule =
     !isAdmin &&
     canProposeBookingReschedule({
@@ -1554,13 +1585,30 @@ export function BookingDetailPage({
           }
         }}
         title="Cancel this booking?"
-        description="Cancellation rules and applicable refunds will be applied."
+        description={
+          cancellationIsLate
+            ? "This session starts in less than 24 hours. Cancelling now is a late cancellation and forfeits all held Marks."
+            : "This session is at least 24 hours away. Cancelling now returns your held Marks minus a 20% fee."
+        }
         confirmLabel="Cancel booking"
         confirmVariant="danger"
         pending={confirmationPending}
         confirmDisabled={!cancellationReason.trim()}
         onConfirm={confirmBookingAction}
       >
+        <div
+          className={`rounded-lg border px-3 py-2.5 text-sm ${
+            cancellationIsLate
+              ? "border-danger-border bg-danger/10"
+              : "border-warning-border bg-warning/10"
+          }`}
+        >
+          <Text className="text-sm text-foreground">
+            {cancellationIsLate
+              ? `Late cancellation: 0 Marks returned, ${cancellationHeldMarks} Marks forfeited.`
+              : `20% fee: ${cancellationFee} Marks · Returned: ${cancellationReturn} Marks`}
+          </Text>
+        </div>
         <Field>
           <FieldLabel htmlFor="booking-cancellation-reason" required>
             Reason

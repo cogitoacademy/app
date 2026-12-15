@@ -136,7 +136,7 @@ describe("guide content", () => {
 
     expect(copy).toContain("**7 days**");
     expect(copy).toContain("**12-hour**");
-    expect(copy).toContain("**H-2 (2 hours before start)**");
+    expect(copy).toContain("**24 hours**");
     expect(copy).toContain("**15-minute**");
     expect(copy).toContain("**24-hour**");
     expect(copy).toContain("**5 minutes**");
