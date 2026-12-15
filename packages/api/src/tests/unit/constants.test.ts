@@ -22,6 +22,7 @@ describe("Shared Constants", () => {
     expect(calculateCancellationFee(5)).toBe(1);
     expect(calculateCancellationFee(2)).toBe(0);
     expect(calculateCancellationFee(0)).toBe(0);
+    expect(calculateCancellationFee(Number.NaN)).toBe(0);
   });
 
   test("P3: GROUP_SERIES_DISCLAIMER carries the full-series commitment meaning", () => {

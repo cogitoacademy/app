@@ -1637,18 +1637,16 @@ export function createBookingService(deps: {
                   reason: "Cancellation fee (20%)",
                 });
               }
-              if (released > 0) {
-                // eslint-disable-next-line no-await-in-loop
-                await wallet.release(tx, {
-                  walletId: w.id,
-                  amount: released,
-                  eventKey: `booking.${bookingId}.release.${p.userId}`,
-                  sourceReference: bookingId,
-                  bookingId,
-                  actorType: ACTOR_TYPE.STUDENT,
-                  reason: `Booking ${toState}: ${cancellationReason}`,
-                });
-              }
+              // eslint-disable-next-line no-await-in-loop
+              await wallet.release(tx, {
+                walletId: w.id,
+                amount: released,
+                eventKey: `booking.${bookingId}.release.${p.userId}`,
+                sourceReference: bookingId,
+                bookingId,
+                actorType: ACTOR_TYPE.STUDENT,
+                reason: `Booking ${toState}: ${cancellationReason}`,
+              });
             }
           }
           // eslint-disable-next-line no-await-in-loop
@@ -2920,17 +2918,15 @@ export function createBookingService(deps: {
               reason: "Series session cancellation fee (20%)",
             });
           }
-          if (released > 0) {
-            await wallet.release(tx, {
-              walletId: w.id,
-              amount: released,
-              eventKey: `booking.${b.id}.session.${session.id}.cancel`,
-              sourceReference: b.id,
-              bookingId: b.id,
-              actorType: ACTOR_TYPE.STUDENT,
-              reason: "Series session cancelled",
-            });
-          }
+          await wallet.release(tx, {
+            walletId: w.id,
+            amount: released,
+            eventKey: `booking.${b.id}.session.${session.id}.cancel`,
+            sourceReference: b.id,
+            bookingId: b.id,
+            actorType: ACTOR_TYPE.STUDENT,
+            reason: "Series session cancelled",
+          });
         }
         await repo.updateParticipantState(tx, participant.id, {
           heldAmount: Math.max(0, participant.heldAmount - effective),
@@ -4435,17 +4431,15 @@ export function createBookingService(deps: {
               reason: "Withdrawal cancellation fee (20%)",
             });
           }
-          if (released > 0) {
-            await wallet.release(tx, {
-              walletId: participantWallet.id,
-              amount: released,
-              eventKey: `booking.${bookingId}.withdraw.${userId}`,
-              sourceReference: bookingId,
-              bookingId,
-              actorType: ACTOR_TYPE.STUDENT,
-              reason: reason ?? "Withdrawal",
-            });
-          }
+          await wallet.release(tx, {
+            walletId: participantWallet.id,
+            amount: released,
+            eventKey: `booking.${bookingId}.withdraw.${userId}`,
+            sourceReference: bookingId,
+            bookingId,
+            actorType: ACTOR_TYPE.STUDENT,
+            reason: reason ?? "Withdrawal",
+          });
         }
       }
 
